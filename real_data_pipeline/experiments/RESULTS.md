@@ -135,3 +135,6 @@ Screened on the two Nov 2025 checks first (an idea must win both before the full
 
 76% of accounts reaching 60+ go on to 90+, so the near-miss label adds little new signal. Weaker model families dilute
 the ranking. Final credit model: the 50/50 blend plus the customer_months fallback.
+| + feature-bagged classifier half (5 seeds, max_features 0.5; `credit_bag.py`) | 0.6287 | 0.7162 | 0.6539 / 0.129 |
+
+Bagging failed the screen (1/2, Nov interval [-0.0070, +0.0040]). 12 variants tested on Dec 12; none beat the blend.

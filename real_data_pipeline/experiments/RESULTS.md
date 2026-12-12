@@ -8,6 +8,10 @@
 | Market, merchant and device context | 0.89980 | 0.90839 | 579 | 610 |
 | Payment sequences without label predictors | 0.91211 | 0.91335 | 629 | 676 |
 | Sequences plus affordability and recurring purchases | 0.92023 | 0.92665 | 648 | 712 |
+| Tenfold fraud weighting with corrected odds | 0.92168 | 0.91938 | 727 | 761 |
+| Average of the last two classifiers | 0.92354 | 0.92655 | 668 | 737 |
+
+The extra class weighting increased the number caught, but both it and the average lost net savings in March–May. We kept the affordability and recurring purchase model.
 
 The selected fraud classifier uses log-amount training weights. It combines strictly prior merchant, device and card histories with amount relative to salary and limit, repeated purchases and recurring payment times. Training excludes payments whose labels would arrive after the validation cutoff. The selected model requires no labels at prediction time. The original model simulated without historical labels scored 0.85308 and 0.88543. The new model saved an additional 6,822 and 4,275 KWD in these historical windows versus the original model with rolling labels, at the same budgets of 1,308 and 1,341 alerts.
 
@@ -20,6 +24,7 @@ python experiments/fraud_context.py DATA SCORER
 python experiments/fraud_sequences.py DATA SCORER
 python experiments/fraud_ticket.py DATA SCORER
 python experiments/fraud_uncertainty.py DATA SCORER
+python experiments/fraud_balance.py SCORER
 ```
 
 ## Credit time to first default for overdue accounts

@@ -59,3 +59,20 @@ Wins all four checks; largest gains on customers never seen, which is what the 1
 Merged into `real_data_pipeline/handover/train.py` together with the fraud fixes (per-card running sums, log(amount)
 weights); the root-level `handover/` upload lacks those fixes, so use `real_data_pipeline/handover/`.
 All three `check_handover.py` tests pass.
+
+## Credit robustness: the new portfolio (released 14:00)
+The new portfolio is 98% Mass (main 81%), median salary 751 KWD (main 1,293), balances and limits about half, and more
+accounts already late (5.6% vs 4.4%). `customer_months.csv` is included, so the main credit model runs (no fallback).
+The model's mean predicted risk there is 4.4% (main 3.0%), following the higher lateness.
+
+Honest check on the main data, Nov 2025 validation restricted to customers who look like the new portfolio:
+
+| Nov 2025 check | Accounts | Default rate | Mean predicted | Score | Loss ratio |
+|---|---|---|---|---|---|
+| All accounts | 23,094 | 3.10% | 2.99% | 0.631 | 0.95 |
+| Mass | 18,520 | 3.31% | 3.16% | 0.624 | 0.91 |
+| Mass, salary < 1,000 KWD | 6,427 | 3.89% | 3.68% | 0.646 | 1.00 |
+| Mass, salary < 1,000 KWD, private sector | 3,953 | 4.30% | 4.24% | 0.652 | 0.99 |
+
+The model ranks and calibrates at least as well on this population as overall, so no robustness-specific change was made:
+adapting to the new customers could only risk the original-portfolio score (28 points) for no supported gain.

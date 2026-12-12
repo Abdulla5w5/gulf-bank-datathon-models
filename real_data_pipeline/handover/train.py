@@ -7,6 +7,7 @@ Validation follows the kit: credit trains on snapshots up to 2025-05-31 and is c
 fraud trains on payments before 2026-03-01 (labels known by then) and is checked on 2026-03-01 to 2026-05-31.
 """
 import argparse
+import copy
 import json
 import runpy
 import sys
@@ -172,7 +173,7 @@ def main():
     ap.add_argument("data")
     ap.add_argument("--validate", action="store_true")
     ap.add_argument("--backend", default="auto", choices=["auto", "lightgbm", "sklearn"])
-    ap.add_argument("--task", default="both", choices=["both", "credit", "fraud"])
+    ap.add_argument("--task", default="both", choices=["both", "credit", "fraud", "credit_nocm"])
     a = ap.parse_args()
     backend = a.backend
     if backend == "auto":
@@ -211,6 +212,18 @@ def main():
         else:
             joblib.dump(bundle, out / "credit.joblib", compress=3)
 
+    if a.task == "credit_nocm" and not a.validate:
+        # Fallback for a portfolio without customer_months.csv: same blend, trained with the banking data treated as
+        # absent so it learns from what it will get. predict.py uses it only when that file is missing.
+        nobank = copy.copy(CreditData(data))
+        nobank._crow = np.full(len(nobank.ids), -1)       # exactly what CreditData builds when the file is absent
+        snaps = training_months(nobank.months, nobank.months[-1])
+        tr = credit_rows(nobank, snaps, cashflow=True)
+        bundle = fit("credit", tr, "default_6m", CREDIT_CATS, "sklearn")
+        bundle["hazard"] = fit_hazard(nobank, nobank.months[-1])
+        joblib.dump(bundle, out / "credit_nocm.joblib", compress=3)
+        print(f"credit_nocm: trained on {len(tr):,} rows from {len(snaps)} snapshots ({time.time() - t0:.0f}s)")
+
     if a.task in ("both", "fraud"):
         t1 = time.time()
         ft = fraud_table(data)
@@ -238,7 +251,7 @@ def main():
         else:
             joblib.dump(bundle, out / "fraud.joblib", compress=3)
 
-    if not a.validate and a.task != "credit":
+    if not a.validate and a.task in ("both", "fraud"):
         (out / "trained.json").write_text(json.dumps({"backend": backend, "data": str(data), "seconds": round(time.time() - t0)}, indent=2))
     print(f"done in {time.time() - t0:.0f}s")
 

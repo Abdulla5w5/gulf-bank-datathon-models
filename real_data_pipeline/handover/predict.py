@@ -25,6 +25,11 @@ VALUE_SCALE = 50.0   # p_fraud = v / (v + 50) with v = P(fraud) x amount in KWD:
 def predict_credit(data, out):
     """Task 1: credit, at the last month-end in the data."""
     credit = joblib.load(HERE / "models" / "credit.joblib")
+    cm_file, fallback = Path(data) / "customer_months.csv", HERE / "models" / "credit_nocm.joblib"
+    has_banking = cm_file.exists() and len(read(data, "customer_months")) > 0
+    if not has_banking and fallback.exists():   # model trained without banking data; never used when the file is there
+        credit = joblib.load(fallback)
+        print("note: no customer_months data; credit uses models/credit_nocm.joblib", file=sys.stderr)
     cd = CreditData(data)
     last = len(cd.months) - 1
     f = cd.features(last, cashflow=any(c.startswith("flow_") for c in credit["cols"]))

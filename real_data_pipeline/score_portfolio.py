@@ -62,13 +62,13 @@ def verify(data, submission, scorer):
     return len(ids)
 
 
-def score(source, output, scorer=None):
+def score(source, output, scorer=None, credit_model=None):
     output.mkdir(parents=True, exist_ok=True)
     dest = output / "credit_submission.csv"
     with TemporaryDirectory(dir=output) as temp:
         scratch = Path(temp)
         data = prepare_data(source, scratch)
-        predict_portfolio(data, scratch, credit_only=True)
+        predict_portfolio(data, scratch, credit_only=True, credit_model=credit_model)
         submission = scratch / dest.name
         count = verify(data, submission, scorer)
         submission.replace(dest)
@@ -80,5 +80,6 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path, help="New portfolio ZIP or extracted folder")
     parser.add_argument("--out", type=Path, default=Path(__file__).parent / "work" / "new_portfolio")
     parser.add_argument("--scorer", type=Path, help="Path to the original kit's ds_scoring.py or .pyw")
+    parser.add_argument("--credit-model", type=Path, help="Optional credit model artifact")
     args = parser.parse_args()
-    score(args.source, args.out, args.scorer)
+    score(args.source, args.out, args.scorer, args.credit_model)

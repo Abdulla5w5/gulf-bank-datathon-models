@@ -21,10 +21,10 @@ warnings.filterwarnings("ignore")
 VALUE_SCALE = 50.0   # p_fraud = v / (v + 50) with v = P(fraud) x amount in KWD: per-row, keeps the money ranking
 
 
-def main(data, out, credit_only=False):
+def main(data, out, credit_only=False, credit_model=None):
     out.mkdir(parents=True, exist_ok=True)
     # ---- Task 1: credit, at the last month-end in the data
-    credit = joblib.load(HERE / "models" / "credit.joblib")
+    credit = joblib.load(credit_model or HERE / "models" / "credit.joblib")
     cd = CreditData(data)
     last = len(cd.months) - 1
     f = cd.features(last, cashflow=any(c.startswith("flow_") for c in credit["cols"]))

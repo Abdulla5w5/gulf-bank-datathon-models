@@ -61,7 +61,19 @@ def predict(bundle, rows):
     p = bundle["model"].predict_proba(X)[:, 1]
     if "exposure_model" in bundle:
         p = 0.5 * (p + bundle["exposure_model"].predict_proba(X)[:, 1])
+    if "hazard" in bundle:
+        p = 0.5 * (p + predict_hazard(bundle["hazard"], rows))
     return p
+
+
+def predict_hazard(bundle, rows):
+    values = to_matrix(rows, bundle["cols"], bundle["cats"], bundle["levels"]).to_numpy(dtype=np.float32)
+    x = np.column_stack((values, np.zeros(len(rows), dtype=np.float32)))
+    survival = np.ones(len(rows))
+    for month in range(1, 7):
+        x[:, -1] = month
+        survival *= 1 - bundle["model"].predict_proba(x)[:, 1]
+    return 1 - survival
 
 
 def add_exposure_model(bundle, rows):

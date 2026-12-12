@@ -1,5 +1,26 @@
 # Gulf Bank credit early warning
 
+## Monthly default candidate
+
+The candidate averages the current cash-flow probability with the output of a monthly hazard model. The hazard model estimates the probability of first reaching 90 days past due in each of the next six months, conditional on no earlier default. It combines those estimates by multiplying the six survival probabilities. Features are frozen at each prediction snapshot. The model can learn from recent training snapshots with fewer than six months of observed outcomes because its training rows end at the evaluation cutoff or the first default.
+
+| Validation portfolio | Current | Monthly hazard | Equal blend |
+|---|---:|---:|---:|
+| November 2025, full | 0.6290 | 0.6311 | 0.6309 |
+| November 2025, reserved customers | 0.6984 | 0.7154 | 0.7148 |
+| May 2025, reserved customers | 0.6262 | 0.6213 | 0.6328 |
+
+These runs use only outcomes observable by the prediction date, including partially observed recent training snapshots. With the kit's stricter rule that every training snapshot have six months of observed outcomes, the blend scored 0.6280 on the full November portfolio, 0.7110 on reserved November customers and 0.6221 on reserved May customers. The candidate remains opt-in. The reserved cohort is the same deterministic customer split used in earlier experiments. The leaderboard score is unknown. [Monthly outcomes](credit_hazard_results.json) and [strict snapshot limit](credit_hazard_mature_results.json).
+
+Run from `real_data_pipeline` with the original labeled kit data and the kit's tools directory.
+
+```sh
+python credit_hazard.py compare DATA TOOLS credit_hazard_results.json
+python credit_hazard.py compare DATA TOOLS credit_hazard_mature_results.json --mature-only
+python credit_hazard.py build-candidate DATA work/hazard_candidate.joblib
+python score_portfolio.py PORTFOLIO --out work/hazard_candidate --credit-model work/hazard_candidate.joblib --scorer SCORER
+```
+
 ## Current model for the 14:00 release
 
 Drag the new portfolio ZIP or extracted folder onto `Score Credit.cmd` on this PC. The verified file appears at `work/new_portfolio/credit_submission.csv`. Check the success message before selecting the CSV. The original submission is in `work/credit_submission.csv`. From a terminal use `python score_portfolio.py NEW.zip --scorer PATH_TO_DS_SCORING`. Both routes load the saved credit model. The complete organizer handover also requires the team's fraud model.

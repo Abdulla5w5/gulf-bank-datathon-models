@@ -138,3 +138,16 @@ the ranking. Final credit model: the 50/50 blend plus the customer_months fallba
 | + feature-bagged classifier half (5 seeds, max_features 0.5; `credit_bag.py`) | 0.6287 | 0.7162 | 0.6539 / 0.129 |
 
 Bagging failed the screen (1/2, Nov interval [-0.0070, +0.0040]). 12 variants tested on Dec 12; none beat the blend.
+
+## Credit: overdue specialist from the `credit-stress` branch (adopted for submission)
+Scores are from that branch's log (commit 76d3b65, scripts `credit_stress.py` and `roll_check.py`); not re-scored here.
+
+| Model | May all | May unseen | Nov all | Nov unseen |
+|---|---|---|---|---|
+| Team blend | 0.6423 | 0.6328 | 0.6309 | 0.7148 |
+| **Blend + overdue specialist (accounts 1-89 DPD)** | **0.6454** | **0.6413** | **0.6327** | **0.7177** |
+
+Wins 4/4; Nov interval [-0.0025, +0.0063]. Merged on `claude/credit-overdue-merge` with the hardened predict.py and the
+customer_months fallback. Checked on the laptop kit: only the 1,027 overdue test accounts change, the fallback path is
+byte-identical, and all three check_handover tests pass. The later current-account ensemble (fe047ef, Nov 0.6350) was
+not taken: its weights were explored on the same windows.

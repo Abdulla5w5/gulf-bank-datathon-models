@@ -42,6 +42,9 @@ def main(data, out, credit_only=False):
     if "overdue" in credit:
         from roll import blend_overdue
         p = blend_overdue(credit["overdue"], cd, last, test, p)
+    if "current" in credit:
+        from early import blend_current
+        p = blend_current(credit["current"], cd, last, test, p)
     p = np.clip(p, 1e-6, 1 - 1e-6)
     if not np.isfinite(p).all():
         raise ValueError("Credit probabilities must be finite")

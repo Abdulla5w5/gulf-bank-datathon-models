@@ -1,5 +1,25 @@
 # Improvement tests (official scorer, two time windows)
 
+## Accounts current at the scoring date
+
+Five models each train on four of five randomly assigned customer groups. All accounts for a customer stay together. They use only current snapshots with mature labels. Features include card payments relative to prior balances, spending and missed dues across linked cards, and changes in cash withdrawals and debit activity. The average prediction receives one third of the weight at a baseline probability of 10% or higher. Below 10% the weight declines linearly to zero. Overdue accounts retain the overdue specialist blend.
+
+| Credit score | May all | May unseen | Nov all | Nov unseen | August all |
+|---|---:|---:|---:|---:|---:|
+| Overdue specialist baseline | 0.64536 | 0.64128 | 0.63273 | 0.71765 | 0.68570 |
+| Single current-account specialist | 0.65211 | 0.63663 | 0.63540 | 0.71932 | 0.68593 |
+| Five models with risk-dependent weight | 0.64948 | 0.64241 | 0.63503 | 0.72072 | 0.68796 |
+
+The selected candidate improved average precision and loss calibration error on each check. In the highest-risk 5%, it caught 564 defaults in May (same), 518 in November (+1), and 549 in August (+5). Each unseen subset lost one capture. The paired November score change had a 95% interval of −0.00198 to +0.00589 from 300 customer resamples. Repeated exploration of model weights on the same snapshots limits confidence. August overlaps both outcome windows.
+
+After rebuilding the team baseline with credit_stress.py, run the following with the same data. The August script can take longer because it also fits the baseline. The saved credit model requires early.py and roll.py in the handover folder.
+
+```sh
+python experiments/early_check.py DATA SCORER
+python experiments/early_august.py DATA SCORER
+python score_portfolio.py DATA --out work/current --scorer SCORER
+```
+
 ## Overdue account specialist
 
 For accounts 1–89 days past due, average the cash-flow, monthly hazard and overdue specialist probabilities equally. The specialist learns only from overdue snapshots with complete follow-up. It uses four months of transitions between delinquency stages, linked-account payment shortfalls, zero-payment runs and changes in income and reserves. Current accounts use the two-model blend.

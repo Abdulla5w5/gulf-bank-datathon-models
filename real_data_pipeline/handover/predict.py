@@ -44,7 +44,8 @@ def main(data, out, credit_only=False):
         p = blend_overdue(credit["overdue"], cd, last, test, p)
     if "timing" in credit:
         from roll import blend_timing
-        p = blend_timing(credit["timing"], cd, last, test, p)
+        p = blend_timing(credit["timing"], cd, last, test, p,
+                         reachable=credit.get("reachable_timing", False))
     if "current" in credit:
         from early import blend_current
         p = blend_current(credit["current"], cd, last, test, p)

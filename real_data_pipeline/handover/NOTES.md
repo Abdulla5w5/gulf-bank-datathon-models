@@ -4,7 +4,7 @@
 
 We predict the chance of reaching 90 days past due at any of the next six month-ends. A cash-flow classifier and a monthly first-default model give the initial estimate. For overdue accounts, two additional models use payment streaks, movement between delinquency stages, linked-account shortfalls and reserve changes. For accounts that are current, five models trained on different customer groups estimate early stress. We give those estimates less weight for low-risk accounts.
 
-Training for six-month labels uses snapshots with complete follow-up. The monthly models use only observed follow-up months until the first default or the training cutoff. Features stop at the snapshot. The November 2025 validation score was 0.6353. The last timing adjustment gave a small and uncertain gain.
+Training for six-month labels uses snapshots with complete follow-up. The monthly models use only observed follow-up months until the first default or the training cutoff. The overdue timing model excludes default times that cannot be reached in 30-day delinquency steps. Features stop at the snapshot. The November 2025 validation score was 0.6358.
 
 ## Fraud
 

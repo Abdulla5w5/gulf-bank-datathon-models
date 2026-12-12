@@ -197,7 +197,9 @@ def main():
         bundle["hazard"] = fit_hazard(cd, CREDIT_VAL_SNAP if a.validate else months[-1])
         from roll import blend_overdue, fit_overdue, blend_timing, fit_timing
         bundle["overdue"] = fit_overdue(cd, snaps)
-        bundle["timing"] = fit_timing(cd, CREDIT_FIRST_SNAP, CREDIT_VAL_SNAP if a.validate else months[-1])
+        bundle["timing"] = fit_timing(cd, CREDIT_FIRST_SNAP,
+                                      CREDIT_VAL_SNAP if a.validate else months[-1], reachable=True)
+        bundle["reachable_timing"] = True
         from early import blend_current, fit_current
         bundle["current"] = fit_current(cd, snaps)
         print(f"credit: trained on {len(tr):,} rows from {len(snaps)} snapshots, default rate {tr.default_6m.mean():.4f} ({credit_backend}, {time.time() - t0:.0f}s)")
@@ -208,7 +210,7 @@ def main():
             va = credit_rows(cd, [CREDIT_VAL_SNAP], cashflow=True)
             p = predict(bundle, va)
             p = blend_overdue(bundle["overdue"], cd, cd.t(CREDIT_VAL_SNAP), va, p)
-            p = blend_timing(bundle["timing"], cd, cd.t(CREDIT_VAL_SNAP), va, p)
+            p = blend_timing(bundle["timing"], cd, cd.t(CREDIT_VAL_SNAP), va, p, reachable=True)
             p = blend_current(bundle["current"], cd, cd.t(CREDIT_VAL_SNAP), va, p)
             m = credit_eval(p.tolist(), va.default_6m.tolist(), va.exposure_kwd.fillna(0).tolist()).metrics()
             base = credit_eval(np.where(va.dpd > 0, va.dpd / 90, 0.01).tolist(), va.default_6m.tolist(), va.exposure_kwd.fillna(0).tolist()).metrics()

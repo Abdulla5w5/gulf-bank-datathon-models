@@ -88,7 +88,7 @@ def blend_overdue(model, cd, t, rows, baseline):
     return result
 
 
-def fit_timing(cd, first, cutoff, included=None):
+def fit_timing(cd, first, cutoff, included=None, *, reachable=False):
     """Use observed months up to the first default or the cutoff, whichever comes first."""
     end = cd.t(cutoff)
     samples = []
@@ -99,9 +99,15 @@ def fit_timing(cd, first, cutoff, included=None):
         features = state(cd, t).loc[active]
         for k in range(1, min(6, end - t) + 1):
             event = cd.D[:, t + k] >= 90
-            rows = features.loc[cd.ids[active]].copy()
+            selected = active
+            if reachable:
+                possible = cd.D[:, t] + 30 * k >= 90
+                if np.any(active & ~possible & event):
+                    raise ValueError("A default occurred earlier than the 30-day step model permits")
+                selected = active & possible
+            rows = features.loc[cd.ids[selected]].copy()
             rows["month"] = k
-            rows["target"] = event[active]
+            rows["target"] = event[selected]
             samples.append(rows)
             active &= ~event
     training = pd.concat(samples, ignore_index=True)
@@ -109,14 +115,18 @@ def fit_timing(cd, first, cutoff, included=None):
     return train_state(training, target)
 
 
-def blend_timing(model, cd, t, rows, baseline):
+def blend_timing(model, cd, t, rows, baseline, *, reachable=False):
     active = rows.dpd.between(0, 90, inclusive="neither").to_numpy()
     if t < 4 or not active.any():
         return baseline
     features = state(cd, t).loc[rows.loc[active, "account_id"]]
     survival = np.ones(len(features))
+    dpd = rows.loc[active, "dpd"].to_numpy()
     for k in range(1, 7):
-        survival *= 1 - model.predict_proba(features.assign(month=k))[:, 1]
+        hazard = model.predict_proba(features.assign(month=k))[:, 1]
+        if reachable:
+            hazard = np.where(dpd + 30 * k >= 90, hazard, 0)
+        survival *= 1 - hazard
     result = baseline.copy()
     result[active] = (3 * baseline[active] + (1 - survival)) / 4
     return result

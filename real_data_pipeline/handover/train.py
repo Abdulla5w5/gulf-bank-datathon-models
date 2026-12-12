@@ -58,7 +58,47 @@ def predict(bundle, rows):
     p = bundle["model"].predict_proba(X)[:, 1]
     if "exposure_model" in bundle:
         p = 0.5 * (p + bundle["exposure_model"].predict_proba(X)[:, 1])
+    if "hazard" in bundle:                          # equal blend with the monthly first-default (hazard) model
+        p = 0.5 * (p + predict_hazard(bundle["hazard"], rows))
     return p
+
+
+def predict_hazard(bundle, rows):
+    """P(90+ within six months) = 1 - product over months k=1..6 of (1 - P(first reaching 90+ in month k))."""
+    values = to_matrix(rows, bundle["cols"], bundle["cats"], bundle["levels"]).to_numpy(dtype=np.float32)
+    x = np.column_stack((values, np.zeros(len(rows), dtype=np.float32)))
+    survival = np.ones(len(rows))
+    for month in range(1, 7):
+        x[:, -1] = month
+        survival *= 1 - bundle["model"].predict_proba(x)[:, 1]
+    return 1 - survival
+
+
+def fit_hazard(cd, cutoff):
+    """Teammate's monthly hazard model: one row per account, snapshot and follow-up month, until the account first
+    reaches 90+ or the cutoff. Uses only outcomes observed by `cutoff`; a missing month counts as not late."""
+    end = cd.t(cutoff)
+    months = [s for s in cd.months[:end] if s >= CREDIT_FIRST_SNAP]
+    groups = []
+    for snapshot in months:
+        t = cd.t(snapshot)
+        active = cd.alive(t)
+        groups.append((cd.features(t, cashflow=True).loc[active], cd.D[active, t + 1:min(t + 7, end + 1)] >= 90))
+    cols = model_columns(groups[0][0], "credit")
+    levels = {c: sorted(set().union(*(r[c].astype(str).unique() for r, _ in groups))) for c in CREDIT_CATS}
+    n = sum(len(r) * fu.shape[1] for r, fu in groups)
+    matrix, target, offset = np.empty((n, len(cols) + 1), dtype=np.float32), np.empty(n, dtype=np.int8), 0
+    for rows, future in groups:
+        values = to_matrix(rows, cols, CREDIT_CATS, levels).to_numpy(dtype=np.float32)
+        at_risk = np.ones(len(rows), dtype=bool)
+        for k, event in enumerate(future.T, start=1):
+            stop = offset + at_risk.sum()
+            matrix[offset:stop, :-1], matrix[offset:stop, -1], target[offset:stop] = values[at_risk], k, event[at_risk]
+            at_risk &= ~event
+            offset = stop
+    model = make_model("credit", "sklearn").set_params(max_iter=140, min_samples_leaf=180)
+    model.fit(matrix[:offset], target[:offset])
+    return dict(model=model, cols=cols, cats=CREDIT_CATS, levels=levels)
 
 
 def add_exposure_model(bundle, rows):
@@ -153,6 +193,8 @@ def main():
         tr = credit_rows(cd, snaps, cashflow=True)
         credit_backend = "sklearn" if a.backend == "auto" else a.backend
         bundle = fit("credit", tr, "default_6m", CREDIT_CATS, credit_backend)
+        # Hazard blend: won all four checks (full May and Nov 2025 windows, and unseen customers in both).
+        bundle["hazard"] = fit_hazard(cd, CREDIT_VAL_SNAP if a.validate else months[-1])
         print(f"credit: trained on {len(tr):,} rows from {len(snaps)} snapshots, default rate {tr.default_6m.mean():.4f} ({credit_backend}, {time.time() - t0:.0f}s)")
         if a.validate:
             scorer = next(path for directory in (data.resolve().parent / "tools", HERE.parent / "tools")

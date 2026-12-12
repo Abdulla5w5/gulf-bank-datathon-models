@@ -43,3 +43,19 @@ restart for every card; all three `check_handover.py` tests pass (replay, later 
 
 Ranking skill stays at 0.649–0.652 with every variant; the score moves mostly through the calibration penalty (0.118–0.150),
 which shifts with any change. Conclusion: the credit model is on a plateau for this data; further gains here would be noise.
+
+## Credit: monthly hazard blend (adopted, teammate's model)
+An equal (pre-set, untuned) blend of the cash-flow classifier with a monthly first-default hazard model, trained on all outcomes observed by the cutoff.
+
+| Check | Cash-flow | Equal blend |
+|---|---|---|
+| May 2025, all accounts | 0.6422 | 0.6423 |
+| Nov 2025, all accounts (kit validation) | 0.6290 | **0.6309** |
+| Nov 2025, unseen customers | 0.6984 | **0.7148** |
+| May 2025, unseen customers | 0.6262 | **0.6328** |
+
+Wins all four checks; largest gains on customers never seen, which is what the 14:00 portfolio tests. The stricter
+"mature snapshots only" hazard was mixed (May 0.6459, Nov 0.6280) and is not used.
+Merged into `real_data_pipeline/handover/train.py` together with the fraud fixes (per-card running sums, log(amount)
+weights); the root-level `handover/` upload lacks those fixes, so use `real_data_pipeline/handover/`.
+All three `check_handover.py` tests pass.

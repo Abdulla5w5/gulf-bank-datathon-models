@@ -1,5 +1,28 @@
 # Improvement tests (official scorer, two time windows)
 
+## Credit stress and intermediate outcomes
+
+The baseline is the equal blend of the cash-flow and first-default models on main at 6389df5. Each unseen check excludes all accounts of the reserved customers during fitting.
+
+| Model | May all | May unseen | Nov all | Nov unseen |
+|---|---:|---:|---:|---:|
+| Team blend | 0.64231 | 0.63280 | 0.63089 | 0.71484 |
+| Spending shifts, equal three-way average | 0.64736 | 0.63147 | 0.62985 | 0.71462 |
+| Spending shifts, more weight at higher risk | 0.64076 | 0.63296 | 0.63098 | 0.71556 |
+| Reorder accounts above 10% risk | 0.64123 | 0.62965 | 0.63112 | 0.71690 |
+| Three-month continuation model | 0.62488 | 0.62235 | 0.61430 | 0.68916 |
+| Continuation model, equal three-way average | 0.64012 | 0.62593 | 0.63073 | 0.70501 |
+
+Keep the team blend. Shifts in withdrawals, debit activity and deposits raised average precision in all four checks, but increased loss calibration error in three. The paired November 95% customer bootstrap interval for the equal three-way score change was −0.00459 to +0.00838. The two higher-risk variants were exploratory follow-ups on the same windows. The continuation model estimates the chance of default in the next three months, then uses that estimate at month three to teach a six-month model from partially observed histories.
+
+Run these from real_data_pipeline with the same original kit data and scorer for all three commands. The first command rebuilds the local baseline predictions used by the next two. Only aggregate metrics belong in Git.
+
+```sh
+python experiments/credit_stress.py DATA SCORER
+python experiments/evaluate_shift.py DATA SCORER
+python experiments/credit_bridge.py DATA SCORER
+```
+
 Rule: keep a change only if it beats the current model on **both** windows (no tuning to one window, no IDs, no leaderboard).
 Credit windows: train to 2024-11 / check 2025-05-31, and train to 2025-05 / check 2025-11-30.
 Fraud windows: check Dec 2025–Feb 2026 and Mar–May 2026, training only on payments (and labels) before each window.

@@ -87,3 +87,18 @@ treated as absent. Scored with customer_months missing at prediction time:
 Wins 4/4; Nov difference 95% interval [+0.0274, +0.0601]; loss error 0.380 -> 0.145, mean p 0.0314 vs rate 0.0310.
 Trained with `python handover/train.py data --task credit_nocm` (writes only models/credit_nocm.joblib). predict.py uses it
 only when customer_months.csv is missing or empty; main-data credit output is byte-identical; all three check_handover tests pass.
+
+## Credit: calibration of the blend, fitted out-of-fold on training data (all rejected)
+`experiments/credit_calibrate.py`. Run on the user's laptop (scikit-learn 1.8.0, so "current" reads 0.6313 not 0.6309).
+The scorer's calibration term is 10 equal-count groups by p, |sum exposure x (p - y)| per group / actual loss; max possible gain
+from perfect calibration on Nov 2025 is about +0.024.
+
+| Variant | May all | May unseen | Nov all | Nov unseen | Nov skill / lce |
+|---|---|---|---|---|---|
+| Current | 0.6405 | 0.6275 | 0.6313 | 0.7162 | 0.6533 / 0.112 |
+| Isotonic | 0.6252 | 0.6175 | 0.6226 | 0.7072 | 0.6399 / 0.090 |
+| Platt | 0.6407 | 0.6275 | 0.6303 | 0.7170 | 0.6533 / 0.117 |
+| Centered isotonic (order kept) | 0.6357 | 0.6296 | 0.6319 | 0.7179 | 0.6533 / 0.109 |
+
+Isotonic ties cost ranking (the scorer treats tied p as one block). Platt 3/4, centered 3/4 with Nov interval [-0.0013, +0.0039]:
+noise. Calibration is exhausted as a lever.

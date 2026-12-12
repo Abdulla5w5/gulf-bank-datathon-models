@@ -1,0 +1,341 @@
+{
+  "package_id": "fraud-20261212-0934-4acea0f1",
+  "built": "2026-12-12T09:35:05",
+  "task": "fraud",
+  "trained_on": "data/practice",
+  "backend": "LGBMClassifier",
+  "features": [
+    "amount",
+    "log_amount",
+    "hour",
+    "dow",
+    "is_night",
+    "card_prior_cnt",
+    "card_is_new",
+    "card_prior_mean",
+    "card_prior_max",
+    "amt_to_mean",
+    "amt_to_max",
+    "amt_z",
+    "secs_since_prev",
+    "cnt_1h",
+    "sum_1h",
+    "cnt_24h",
+    "sum_24h",
+    "cnt_7d",
+    "sum_7d",
+    "card_merchant_prior_cnt",
+    "new_merchant",
+    "card_channel_share",
+    "new_channel",
+    "merchant_prior_cnt",
+    "merchant_fraud_rate",
+    "card_prior_fraud",
+    "channel",
+    "category"
+  ],
+  "model_sha256": "4acea0f111f80f748ef03f8ed9625f445836b68bf07fabb8a19926b99b824fb1",
+  "environment": {
+    "python": "3.13.2",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.10.0",
+    "lightgbm": "4.7.0",
+    "joblib": "1.6.0"
+  },
+  "validation": {
+    "cutoff": "2025-03-15",
+    "train_rows": 33905,
+    "backend": "LGBMClassifier",
+    "budget": 0.01,
+    "all": {
+      "model": {
+        "n": 9589,
+        "positives": 90,
+        "base_rate": 0.009385754510376473,
+        "mean_pred": 0.007573108506187719,
+        "auc": 0.8927255500579009,
+        "brier": 0.004137011083853203,
+        "logloss": 0.022622073775013907,
+        "ap": 0.7116765698429265
+      },
+      "queues": {
+        "model_p_x_amount": {
+          "reviews": 96,
+          "value_recall": 0.9047796205376595,
+          "count_recall": 0.7,
+          "precision": 0.65625,
+          "value_caught": 18896.63
+        },
+        "model_probability": {
+          "reviews": 96,
+          "value_recall": 0.9111304867433329,
+          "count_recall": 0.7222222222222222,
+          "precision": 0.6770833333333334,
+          "value_caught": 19029.27
+        },
+        "baseline_amount": {
+          "reviews": 96,
+          "value_recall": 0.6505074851546587,
+          "count_recall": 0.23333333333333334,
+          "precision": 0.21875,
+          "value_caught": 13586.07
+        },
+        "model_p_x_capped": {
+          "reviews": 96,
+          "value_recall": 0.9131802498786231,
+          "count_recall": 0.7111111111111111,
+          "precision": 0.6666666666666666,
+          "value_caught": 19072.08
+        }
+      }
+    },
+    "seen_customers": {
+      "model": {
+        "n": 7927,
+        "positives": 83,
+        "base_rate": 0.010470543711366216,
+        "mean_pred": 0.008194107817171333,
+        "auc": 0.9122773603337367,
+        "brier": 0.00436807247060154,
+        "logloss": 0.023243062213110316,
+        "ap": 0.7391478200342458
+      },
+      "queues": {
+        "model_p_x_amount": {
+          "reviews": 80,
+          "value_recall": 0.8980057540001956,
+          "count_recall": 0.6867469879518072,
+          "precision": 0.7125,
+          "value_caught": 18184.85
+        },
+        "model_probability": {
+          "reviews": 80,
+          "value_recall": 0.8898631424979235,
+          "count_recall": 0.7228915662650602,
+          "precision": 0.75,
+          "value_caught": 18019.96
+        },
+        "baseline_amount": {
+          "reviews": 80,
+          "value_recall": 0.6709084229041998,
+          "count_recall": 0.25301204819277107,
+          "precision": 0.2625,
+          "value_caught": 13586.07
+        },
+        "model_p_x_capped": {
+          "reviews": 80,
+          "value_recall": 0.9099833779911963,
+          "count_recall": 0.7108433734939759,
+          "precision": 0.7375,
+          "value_caught": 18427.4
+        }
+      }
+    },
+    "new_customers": {
+      "model": {
+        "n": 1662,
+        "positives": 7,
+        "base_rate": 0.00421179302045728,
+        "mean_pred": 0.004611218290684035,
+        "auc": 0.6633577902460078,
+        "brier": 0.0030349511483814414,
+        "logloss": 0.019660235418341103,
+        "ap": 0.42884999390707323
+      },
+      "queues": {
+        "model_p_x_amount": {
+          "reviews": 17,
+          "value_recall": 0.7388517981986522,
+          "count_recall": 0.5714285714285714,
+          "precision": 0.23529411764705882,
+          "value_caught": 469.23
+        },
+        "model_probability": {
+          "reviews": 17,
+          "value_recall": 0.7388517981986522,
+          "count_recall": 0.5714285714285714,
+          "precision": 0.23529411764705882,
+          "value_caught": 469.23
+        },
+        "baseline_amount": {
+          "reviews": 17,
+          "value_recall": 0.0,
+          "count_recall": 0.0,
+          "precision": 0.0,
+          "value_caught": 0.0
+        },
+        "model_p_x_capped": {
+          "reviews": 17,
+          "value_recall": 0.7388517981986522,
+          "count_recall": 0.5714285714285714,
+          "precision": 0.23529411764705882,
+          "value_caught": 469.23
+        }
+      }
+    },
+    "amount_cap": 170.77999999999997,
+    "budgets": {
+      "0.005": {
+        "model_p_x_amount": {
+          "reviews": 48,
+          "value_recall": 0.7925592784220895,
+          "count_recall": 0.4777777777777778,
+          "precision": 0.8958333333333334,
+          "value_caught": 16552.870000000003
+        },
+        "model_probability": {
+          "reviews": 48,
+          "value_recall": 0.7341374380306952,
+          "count_recall": 0.4888888888888889,
+          "precision": 0.9166666666666666,
+          "value_caught": 15332.71
+        },
+        "baseline_amount": {
+          "reviews": 48,
+          "value_recall": 0.5434251968126925,
+          "count_recall": 0.15555555555555556,
+          "precision": 0.2916666666666667,
+          "value_caught": 11349.62
+        },
+        "model_p_x_capped": {
+          "reviews": 48,
+          "value_recall": 0.798398302349878,
+          "count_recall": 0.4888888888888889,
+          "precision": 0.9166666666666666,
+          "value_caught": 16674.82
+        }
+      },
+      "0.01": {
+        "model_p_x_amount": {
+          "reviews": 96,
+          "value_recall": 0.9047796205376595,
+          "count_recall": 0.7,
+          "precision": 0.65625,
+          "value_caught": 18896.63
+        },
+        "model_probability": {
+          "reviews": 96,
+          "value_recall": 0.9111304867433329,
+          "count_recall": 0.7222222222222222,
+          "precision": 0.6770833333333334,
+          "value_caught": 19029.27
+        },
+        "baseline_amount": {
+          "reviews": 96,
+          "value_recall": 0.6505074851546587,
+          "count_recall": 0.23333333333333334,
+          "precision": 0.21875,
+          "value_caught": 13586.07
+        },
+        "model_p_x_capped": {
+          "reviews": 96,
+          "value_recall": 0.9131802498786231,
+          "count_recall": 0.7111111111111111,
+          "precision": 0.6666666666666666,
+          "value_caught": 19072.08
+        }
+      },
+      "0.02": {
+        "model_p_x_amount": {
+          "reviews": 192,
+          "value_recall": 0.9237556103946596,
+          "count_recall": 0.7444444444444445,
+          "precision": 0.3489583333333333,
+          "value_caught": 19292.95
+        },
+        "model_probability": {
+          "reviews": 192,
+          "value_recall": 0.9265034708556337,
+          "count_recall": 0.7555555555555555,
+          "precision": 0.3541666666666667,
+          "value_caught": 19350.34
+        },
+        "baseline_amount": {
+          "reviews": 192,
+          "value_recall": 0.6982845383412479,
+          "count_recall": 0.2777777777777778,
+          "precision": 0.13020833333333334,
+          "value_caught": 14583.91
+        },
+        "model_p_x_capped": {
+          "reviews": 192,
+          "value_recall": 0.9237556103946596,
+          "count_recall": 0.7444444444444445,
+          "precision": 0.3489583333333333,
+          "value_caught": 19292.95
+        }
+      }
+    },
+    "se": {
+      "value_gain_se": 0.043038121236494815,
+      "ap_se": 0.04988102125541992,
+      "draws": 200
+    },
+    "slices": {
+      "new_card": {
+        "n": 5,
+        "positives": 0,
+        "base_rate": 0.0,
+        "mean_pred": 0.0021117183106057953
+      },
+      "online": {
+        "n": 3429,
+        "positives": 60,
+        "base_rate": 0.017497812773403325,
+        "mean_pred": 0.014808842749271987,
+        "auc": 0.9523498565350748,
+        "brier": 0.005804119146324419,
+        "logloss": 0.027064793823425273,
+        "ap": 0.8330688906147565
+      },
+      "pos": {
+        "n": 6160,
+        "positives": 30,
+        "base_rate": 0.00487012987012987,
+        "mean_pred": 0.003545294753016295,
+        "auc": 0.770831973898858,
+        "brier": 0.0032090056380392746,
+        "logloss": 0.020149007696117393,
+        "ap": 0.4546336896273642
+      },
+      "new_merchant": {
+        "n": 3598,
+        "positives": 77,
+        "base_rate": 0.021400778210116732,
+        "mean_pred": 0.0174393355280743,
+        "auc": 0.9390595204284495,
+        "brier": 0.00805620732859444,
+        "logloss": 0.0373008489956866,
+        "ap": 0.797691842310221
+      },
+      "top5%_amount": {
+        "n": 480,
+        "positives": 32,
+        "base_rate": 0.06666666666666667,
+        "mean_pred": 0.061533633299378554,
+        "auc": 0.9908621651785714,
+        "brier": 0.014162631117136476,
+        "logloss": 0.051461729959029555,
+        "ap": 0.9344447093190642
+      }
+    },
+    "importance": {
+      "card_merchant_prior_cnt": 0.1019,
+      "sum_24h": 0.0903,
+      "category": 0.0706,
+      "merchant_fraud_rate": 0.0609,
+      "amount": 0.0308,
+      "channel": 0.0266,
+      "card_prior_cnt": 0.0241,
+      "amt_to_mean": 0.0164,
+      "hour": 0.0129,
+      "card_prior_mean": 0.0047,
+      "sum_7d": 0.0046,
+      "secs_since_prev": 0.0041
+    }
+  },
+  "train_rows": 55207,
+  "train_fraud_rate": 0.008875686054304707,
+  "amount_cap": 169.6079999999999
+}

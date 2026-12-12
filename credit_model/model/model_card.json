@@ -1,0 +1,190 @@
+{
+  "package_id": "credit-20261212-0934-3e853fb0",
+  "built": "2026-12-12T09:34:55",
+  "task": "credit",
+  "trained_on": "data/practice",
+  "backend": "HistGradientBoostingClassifier",
+  "features": [
+    "dpd",
+    "dpd_max_3",
+    "dpd_max_6",
+    "dpd_max_12",
+    "late_cnt_6",
+    "late_cnt_12",
+    "dpd_delta_1",
+    "dpd_delta_3",
+    "ever_90",
+    "months_since_late",
+    "util",
+    "util_delta_3",
+    "util_mean_6",
+    "pay_ratio",
+    "pay_ratio_mean_3",
+    "pay_ratio_min_6",
+    "short_pay_cnt_6",
+    "months_on_book",
+    "log_balance",
+    "limit",
+    "cust_n_accounts",
+    "cust_max_dpd",
+    "cust_late_other",
+    "cust_util_mean",
+    "age",
+    "tenure_months",
+    "product",
+    "income_band"
+  ],
+  "model_sha256": "3e853fb05b5bf5066d4d5841daceb3779999a1d3450ac0baf431c86cc428d6c4",
+  "environment": {
+    "python": "3.13.2",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.10.0",
+    "lightgbm": "4.7.0",
+    "joblib": "1.6.0"
+  },
+  "validation": {
+    "val_month": "2024-11",
+    "train_rows": 51870,
+    "backend": "HistGradientBoostingClassifier",
+    "all": {
+      "model": {
+        "n": 4238,
+        "positives": 266,
+        "base_rate": 0.06276545540349221,
+        "mean_pred": 0.06725945755296024,
+        "auc": 0.8745225033883803,
+        "brier": 0.04462771898891965,
+        "logloss": 0.16450704309561198,
+        "ap": 0.4453304427612908
+      },
+      "baseline": {
+        "n": 4238,
+        "positives": 266,
+        "base_rate": 0.06276545540349221,
+        "mean_pred": 0.06748379741928398,
+        "auc": 0.7412204983758489,
+        "brier": 0.046260962818489126,
+        "logloss": 0.18270301074286768,
+        "ap": 0.3103093116823886
+      }
+    },
+    "seen_customers": {
+      "model": {
+        "n": 3535,
+        "positives": 215,
+        "base_rate": 0.06082036775106082,
+        "mean_pred": 0.06701140833020222,
+        "auc": 0.8761242644998599,
+        "brier": 0.04454211160784514,
+        "logloss": 0.16303229599754238,
+        "ap": 0.4191128194673335
+      },
+      "baseline": {
+        "n": 3535,
+        "positives": 215,
+        "base_rate": 0.06082036775106082,
+        "mean_pred": 0.0671147790836998,
+        "auc": 0.7307256934715607,
+        "brier": 0.04637122774929006,
+        "logloss": 0.18309292227799442,
+        "ap": 0.2794913469410929
+      }
+    },
+    "new_customers": {
+      "model": {
+        "n": 703,
+        "positives": 51,
+        "base_rate": 0.07254623044096728,
+        "mean_pred": 0.06850676054364242,
+        "auc": 0.8664441236617346,
+        "brier": 0.045058191381662734,
+        "logloss": 0.17192273440667294,
+        "ap": 0.5884895721697947
+      },
+      "baseline": {
+        "n": 703,
+        "positives": 51,
+        "base_rate": 0.07254623044096728,
+        "mean_pred": 0.06933938748513059,
+        "auc": 0.7860880548538434,
+        "brier": 0.045706501182100324,
+        "logloss": 0.18074236027818372,
+        "ap": 0.46618378702413943
+      }
+    },
+    "se": {
+      "brier_gain_se": 0.0009363416808088554,
+      "auc_gain_se": 0.013413969349407818,
+      "draws": 200
+    },
+    "slices": {
+      "product=card": {
+        "n": 2509,
+        "positives": 173,
+        "base_rate": 0.06895177361498606,
+        "mean_pred": 0.07385857843522473,
+        "auc": 0.8845192612241666,
+        "brier": 0.04861176300060317,
+        "logloss": 0.17345021121669918,
+        "ap": 0.4640074452811765
+      },
+      "product=loan": {
+        "n": 1729,
+        "positives": 93,
+        "base_rate": 0.05378831694621168,
+        "mean_pred": 0.05768328965614034,
+        "auc": 0.8481051344743277,
+        "brier": 0.03884636188925859,
+        "logloss": 0.15152936304019968,
+        "ap": 0.41534544761337716
+      },
+      "dpd=0": {
+        "n": 3866,
+        "positives": 125,
+        "base_rate": 0.03233316088980859,
+        "mean_pred": 0.04112532971467391,
+        "auc": 0.7985747126436781,
+        "brier": 0.03060135174778597,
+        "logloss": 0.12592041963031017,
+        "ap": 0.12800824767958932
+      },
+      "dpd>0": {
+        "n": 372,
+        "positives": 141,
+        "base_rate": 0.3790322580645161,
+        "mean_pred": 0.33885767858203264,
+        "auc": 0.7582512050597158,
+        "brier": 0.19039636348951858,
+        "logloss": 0.5655174901839366,
+        "ap": 0.6648093748600861
+      },
+      "short_history(<6m)": {
+        "n": 216,
+        "positives": 18,
+        "base_rate": 0.08333333333333333,
+        "mean_pred": 0.07403783651510977,
+        "auc": 0.8973063973063973,
+        "brier": 0.05016417328786161,
+        "logloss": 0.17920152954500618,
+        "ap": 0.6034505239945083
+      }
+    },
+    "importance": {
+      "months_since_late": 0.0166,
+      "cust_max_dpd": 0.0151,
+      "income_band": 0.0116,
+      "tenure_months": 0.0109,
+      "dpd": 0.0107,
+      "age": 0.0058,
+      "util": 0.005,
+      "dpd_max_12": 0.0039,
+      "util_delta_3": 0.0022,
+      "cust_util_mean": 0.0016,
+      "pay_ratio_mean_3": 0.0009,
+      "log_balance": 0.0008
+    }
+  },
+  "train_rows": 87117,
+  "train_default_rate": 0.06708219980026861
+}

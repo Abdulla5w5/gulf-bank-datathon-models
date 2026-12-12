@@ -127,6 +127,23 @@ class CreditData:
             f["debit_spend_3"] = np.nanmean(w(DSP, 3), axis=1)
             f["debit_count_trend"] = DC[:, t] - np.nanmean(DC[:, max(0, t - 6):t], axis=1) if t >= 1 else np.nan
             f["installment_to_salary"] = a["installment"].to_numpy(float) / c["monthly_salary"].to_numpy(float)
+        # Six-month risk depends on how long the loan remains exposed and whether
+        # recent payment stress is unusual for this particular account.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            f["early_months_remaining"] = f["tenor_months"] - f["months_open"]
+            installment = a["installment"].to_numpy(float)
+            f["early_installments_left"] = B[:, t] / np.where(installment > 0, installment, np.nan)
+            salary = np.where(f["monthly_salary"] > 0, f["monthly_salary"], np.nan)
+            sal_hist = w(SAL, 6) / salary[:, None]
+            f["early_salary_fraction"] = sal_hist[:, -1]
+            f["early_salary_fraction_3"] = np.nanmean(sal_hist[:, -3:], axis=1)
+            f["early_deposit_to_salary"] = EB[:, t] / salary
+            f["early_due_to_salary"] = DUE[:, t] / salary
+            f["early_pay_ratio_previous"] = pr[:, t - 1] if t else np.nan
+            f["early_pay_ratio_mean_6"] = np.nanmean(w(pr, 6), axis=1)
+            f["early_util_peak_6"] = np.nanmax(w(util, 6), axis=1)
+            observed = np.isfinite(hist).sum(axis=1)
+            f["early_prior_late_rate"] = late.sum(axis=1) / np.where(observed > 0, observed, np.nan)
         df = pd.DataFrame(f)
         # same customer, same month: other accounts' lateness and total utilisation
         cur = pd.DataFrame({"c": self.cust_of, "dpd": np.nan_to_num(D[:, t], nan=np.nan), "bal": B[:, t], "lim": self.limit,

@@ -11,4 +11,3 @@ outputs/
 data/
 work/
 *.parquet
-real_data_pipeline/handover/models/

@@ -1,0 +1,5 @@
+{
+  "backend": "sklearn",
+  "data": "data",
+  "seconds": 42
+}

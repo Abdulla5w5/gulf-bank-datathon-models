@@ -1,6 +1,6 @@
 # Gulf Bank Datathon 2026: real-data pipeline (team working repo)
 
-Code only. The competition data, the organizers' kit (`tools/`, `baseline/`) and trained models are **not** in this repo; they stay in the workspace.
+The competition data and the organizers' kit (`tools/`, `baseline/`) are **not** in this repo. `handover/models/` holds the trained models (scikit-learn 1.10, Python 3.13) that produced the scores below; `train.py` rebuilds them in about a minute.
 
 ## Set up
 Copy `handover/` into your kit folder so it sits next to `data/` and `tools/` (in the workspace: `~/gulfbank_ds_kit/handover`).

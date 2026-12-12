@@ -1,5 +1,5 @@
 {
   "backend": "sklearn",
   "data": "data",
-  "seconds": 42
+  "seconds": 84
 }

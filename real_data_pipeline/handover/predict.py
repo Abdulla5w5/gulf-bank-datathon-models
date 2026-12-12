@@ -38,7 +38,18 @@ def main(data, out, credit_only=False):
     test = ids.merge(f, on="account_id", how="left", validate="one_to_one", indicator=True, sort=False)
     if not test.account_id.equals(ids.account_id) or not test["_merge"].eq("both").all():
         raise ValueError("Credit predictions must match every requested account in order")
-    p = np.clip(predict(credit, test), 1e-6, 1 - 1e-6)
+    p = predict(credit, test)
+    if "overdue" in credit:
+        from roll import blend_overdue
+        p = blend_overdue(credit["overdue"], cd, last, test, p)
+    if "timing" in credit:
+        from roll import blend_timing
+        p = blend_timing(credit["timing"], cd, last, test, p,
+                         reachable=credit.get("reachable_timing", False))
+    if "current" in credit:
+        from early import blend_current
+        p = blend_current(credit["current"], cd, last, test, p)
+    p = np.clip(p, 1e-6, 1 - 1e-6)
     if not np.isfinite(p).all():
         raise ValueError("Credit probabilities must be finite")
     pd.DataFrame({"account_id": test.account_id, "p_default": np.round(p, 8)}).to_csv(out / "credit_submission.csv", index=False)
@@ -48,8 +59,12 @@ def main(data, out, credit_only=False):
 
     # ---- Task 2: fraud, every payment scored from itself and earlier payments only
     fraud = joblib.load(HERE / "models" / "fraud.joblib")
-    ft = fraud_table(data)
-    test = read(data, "fraud_test_ids").merge(ft, on="txn_id", how="left")
+    tickets = any(c.startswith("ticket_") for c in fraud["cols"])
+    ft = fraud_table(data, with_labels=not tickets, tickets=tickets)
+    selected = read(data, "fraud_test_ids")
+    test = selected.merge(ft, on="txn_id", how="left", validate="one_to_one", sort=False)
+    if test.empty or test.amount.isna().any() or not selected.txn_id.equals(test.txn_id):
+        raise ValueError("Missing payment or invalid fraud test IDs")
     v = predict(fraud, test) * test["amount"].to_numpy(float)
     v = np.nan_to_num(v, nan=0.0)
     pd.DataFrame({"txn_id": test.txn_id, "p_fraud": np.round(v / (v + VALUE_SCALE), 10)}).to_csv(out / "fraud_submission.csv", index=False)

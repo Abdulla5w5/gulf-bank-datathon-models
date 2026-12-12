@@ -1,0 +1,141 @@
+"""Train both models on the main data and save them in handover/models/.
+
+  python handover/train.py DATA_DIR                 # final models (all labelled history), saved for predict.py
+  python handover/train.py DATA_DIR --validate      # honest local check with the official scorer (tools/ds_scoring.py)
+
+Validation follows the kit: credit trains on snapshots up to 2025-05-31 and is checked at 2025-11-30;
+fraud trains on payments before 2026-03-01 (labels known by then) and is checked on 2026-03-01 to 2026-05-31.
+"""
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import joblib
+import numpy as np
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from features import (CREDIT_CATS, FRAUD_CATS, LABEL_DELAY_DAYS, CreditData, fraud_table,  # noqa: E402
+                      model_columns, to_matrix)
+
+CREDIT_FIRST_SNAP = "2024-06-30"
+CREDIT_VAL_TRAIN_LAST, CREDIT_VAL_SNAP, CREDIT_FINAL_LAST = "2025-05-31", "2025-11-30", "2025-11-30"
+FRAUD_VAL_START = pd.Timestamp("2026-03-01")
+
+
+def make_model(task, backend):
+    if backend == "lightgbm":
+        import lightgbm as lgb
+        if task == "credit":
+            return lgb.LGBMClassifier(n_estimators=300, learning_rate=0.03, num_leaves=15, min_child_samples=100,
+                                      subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=2.0,
+                                      random_state=42, verbose=-1, n_jobs=4)
+        return lgb.LGBMClassifier(n_estimators=400, learning_rate=0.03, num_leaves=31, min_child_samples=50,
+                                  subsample=0.8, subsample_freq=1, colsample_bytree=0.8, reg_lambda=2.0,
+                                  random_state=42, verbose=-1, n_jobs=4)
+    from sklearn.ensemble import HistGradientBoostingClassifier
+    if task == "credit":
+        return HistGradientBoostingClassifier(max_iter=200, learning_rate=0.05, max_leaf_nodes=15, min_samples_leaf=100,
+                                              l2_regularization=2.0, early_stopping=False, random_state=42)
+    return HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, max_leaf_nodes=31, min_samples_leaf=50,
+                                          l2_regularization=2.0, early_stopping=False, random_state=42)
+
+
+def fit(task, rows, label, cats, backend):
+    cols = model_columns(rows, task)
+    levels = {c: sorted(rows[c].astype(str).unique()) for c in cats}
+    X = to_matrix(rows, cols, cats, levels)
+    model = make_model(task, backend).fit(X, rows[label].astype(int))
+    return {"model": model, "cols": cols, "cats": cats, "levels": levels, "backend": backend}
+
+
+def predict(bundle, rows):
+    return bundle["model"].predict_proba(to_matrix(rows, bundle["cols"], bundle["cats"], bundle["levels"]))[:, 1]
+
+
+def credit_rows(cd, snaps):
+    parts = []
+    for s in snaps:
+        t = cd.t(s)
+        f = cd.features(t)
+        f["default_6m"] = cd.labels(t)
+        f["exposure_kwd"] = cd.B[:, t]
+        f["snapshot"] = s
+        parts.append(f[cd.alive(t)])
+    return pd.concat(parts, ignore_index=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("data")
+    ap.add_argument("--validate", action="store_true")
+    ap.add_argument("--backend", default="auto", choices=["auto", "lightgbm", "sklearn"])
+    ap.add_argument("--task", default="both", choices=["both", "credit", "fraud"])
+    a = ap.parse_args()
+    backend = a.backend
+    if backend == "auto":
+        try:
+            import lightgbm  # noqa: F401
+            backend = "lightgbm"
+        except Exception:  # noqa: BLE001
+            backend = "sklearn"
+    data = Path(a.data)
+    out = HERE / "models"
+    out.mkdir(exist_ok=True)
+    t0 = time.time()
+
+    if a.task in ("both", "credit"):
+        cd = CreditData(data)
+        months = cd.months
+        last = CREDIT_VAL_TRAIN_LAST if a.validate else CREDIT_FINAL_LAST
+        snaps = [m for m in months if CREDIT_FIRST_SNAP <= m <= last]
+        tr = credit_rows(cd, snaps)
+        bundle = fit("credit", tr, "default_6m", CREDIT_CATS, backend)
+        print(f"credit: trained on {len(tr):,} rows from {len(snaps)} snapshots, default rate {tr.default_6m.mean():.4f} ({backend}, {time.time() - t0:.0f}s)")
+        if a.validate:
+            sys.path.insert(0, str(HERE.parent / "tools"))
+            import ds_scoring as S
+            va = credit_rows(cd, [CREDIT_VAL_SNAP])
+            p = predict(bundle, va)
+            m = S.CreditEval(p.tolist(), va.default_6m.tolist(), va.exposure_kwd.fillna(0).tolist()).metrics()
+            base = S.CreditEval(np.where(va.dpd > 0, va.dpd / 90, 0.01).tolist(), va.default_6m.tolist(), va.exposure_kwd.fillna(0).tolist()).metrics()
+            print(f"  CREDIT check {CREDIT_VAL_SNAP}: score {m['score']:.4f} | skill {m['ap_skill']:.4f} | loss error {m['lce']:.3f} | "
+                  f"loss ratio {m['loss_ratio']:.2f} | mean p {p.mean():.4f} vs rate {va.default_6m.mean():.4f}  [dpd-only rule: {base['score']:.4f}]")
+            pd.DataFrame({"account_id": va.account_id, "p_default": p}).to_csv(HERE.parent / "work" / "val_credit.csv", index=False)
+        else:
+            joblib.dump(bundle, out / "credit.joblib", compress=3)
+
+    if a.task in ("both", "fraud"):
+        t1 = time.time()
+        ft = fraud_table(data)
+        lab = ft[ft.is_fraud.notna()]
+        if a.validate:
+            avail = lab.ts + pd.Timedelta(days=LABEL_DELAY_DAYS)
+            tr, va = lab[(lab.ts < FRAUD_VAL_START) & (avail <= FRAUD_VAL_START)], lab[lab.ts >= FRAUD_VAL_START]
+        else:
+            tr = lab
+        bundle = fit("fraud", tr, "is_fraud", FRAUD_CATS, backend)
+        print(f"fraud: trained on {len(tr):,} payments, {int(tr.is_fraud.sum())} frauds ({backend}, {time.time() - t1:.0f}s)")
+        if a.validate:
+            sys.path.insert(0, str(HERE.parent / "tools"))
+            import ds_scoring as S
+            p = predict(bundle, va)
+            y, amt = va.is_fraud.astype(int).tolist(), va.amount.tolist()
+            for name, pr in (("p x amount", p * va.amount.to_numpy()), ("probability", p), ("amount only", va.amount.to_numpy())):
+                m = S.FraudEval(pr.tolist(), y, amt).metrics()
+                print(f"  FRAUD check {name:12s}: score {m['score']:.4f} | caught {m['caught']:.0f}/{m['fraud']:.0f} frauds in {m['alerts']} reviews | net {m['net_kwd']:,.0f} KWD")
+            v = p * va.amount.to_numpy()
+            pd.DataFrame({"txn_id": va.txn_id, "p_fraud": np.round(v / (v + 50.0), 10)}).to_csv(HERE.parent / "work" / "val_fraud.csv", index=False)
+        else:
+            joblib.dump(bundle, out / "fraud.joblib", compress=3)
+
+    if not a.validate:
+        (out / "trained.json").write_text(json.dumps({"backend": backend, "data": str(data), "seconds": round(time.time() - t0)}, indent=2))
+    print(f"done in {time.time() - t0:.0f}s")
+
+
+if __name__ == "__main__":
+    main()

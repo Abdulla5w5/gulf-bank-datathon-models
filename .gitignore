@@ -8,3 +8,7 @@ outputs/
 /organizer-kit/
 /work/
 
+data/
+work/
+*.parquet
+real_data_pipeline/handover/models/

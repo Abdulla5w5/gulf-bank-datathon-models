@@ -1,0 +1,300 @@
+"""Feature builders for both tasks. Reads only the CSV files (never parquet), uses numpy/pandas only.
+
+Credit: one row per account alive at a month-end snapshot; every feature uses month-ends <= the snapshot.
+Fraud:  one row per card payment; every feature uses only payments strictly earlier in time (payments at the same
+        second share the same history) and only fraud labels already reported (LABEL_DELAY_DAYS after the payment).
+No ID and no row order is ever a model input.
+"""
+from pathlib import Path
+
+import warnings
+
+import numpy as np
+import pandas as pd
+
+WINDOW = 6                    # credit outcome window (month-ends)
+LABEL_DELAY_DAYS = 30         # a fraud label is assumed known this long after the payment
+warnings.filterwarnings("ignore", category=RuntimeWarning)
+IDS = {"account_id": str, "customer_id": str, "txn_id": str, "merchant_id": str, "device_id": str}
+
+
+def read(data, name, **kw):
+    return pd.read_csv(Path(data) / f"{name}.csv", dtype={k: v for k, v in IDS.items()}, **kw)
+
+
+# ===================================================================================================== credit
+CREDIT_CATS = ["product", "employer_type", "segment"]
+
+
+class CreditData:
+    """Wide month-by-account arrays, built once; features(t) / labels(t) slice them at a snapshot index."""
+
+    def __init__(self, data):
+        am = read(data, "account_months")
+        acc = read(data, "accounts")
+        cust = read(data, "customers")
+        cm = read(data, "customer_months")
+        self.months = sorted(am["month_end"].unique())
+        idx = pd.Index(sorted(am["account_id"].unique()), name="account_id")
+        piv = lambda col: am.pivot(index="account_id", columns="month_end", values=col).reindex(index=idx, columns=self.months).to_numpy(float)
+        self.D, self.B, self.DUE, self.PAID, self.SPEND = (piv(c) for c in ("dpd", "balance", "due", "paid", "spend"))
+        self.ids = idx.to_numpy()
+        a = acc.set_index("account_id").reindex(idx)
+        self.acc = a
+        self.cust_of = a["customer_id"].to_numpy()
+        self.limit = a["principal_or_limit"].to_numpy(float)
+        self.open_month = pd.to_datetime(a["open_date"]).dt.to_period("M")
+        c = cust.set_index("customer_id").reindex(a["customer_id"])
+        self.cust = c.reset_index(drop=True)
+        cidx = pd.Index(sorted(cm["customer_id"].unique()))
+        cpiv = lambda col: cm.pivot(index="customer_id", columns="month_end", values=col).reindex(index=cidx, columns=self.months).to_numpy(float)
+        rows = cidx.get_indexer(self.cust_of)          # -1 = customer without monthly data
+        self._crow = rows
+        self.SAL, self.EB, self.DS, self.CASH, self.DC = (cpiv(c) for c in ("salary_credit", "end_balance", "debit_spend", "cash_withdrawn", "debit_count"))
+
+    def t(self, snap):
+        return self.months.index(snap)
+
+    def _cust_mat(self, M):
+        out = np.full((len(self.ids), M.shape[1]), np.nan)
+        ok = self._crow >= 0
+        out[ok] = M[self._crow[ok]]
+        return out
+
+    def alive(self, t):
+        d = self.D[:, t]
+        return ~np.isnan(d) & (d < 90)
+
+    def labels(self, t):
+        """Official rule (kit.credit_labels): 90+ at any of the next six month-ends; a missing month counts as not late."""
+        if t + WINDOW > len(self.months) - 1:
+            raise ValueError("snapshot has fewer than six month-ends of follow-up")
+        ahead = np.nan_to_num(self.D[:, t + 1:t + 1 + WINDOW], nan=0.0)
+        return (ahead.max(axis=1) >= 90).astype(int)
+
+    def features(self, t):
+        D, B, DUE, PAID, SP = self.D, self.B, self.DUE, self.PAID, self.SPEND
+        w = lambda M, k: M[:, max(0, t - k + 1):t + 1]
+        with np.errstate(all="ignore"):
+            f = {}
+            f["dpd"] = D[:, t]
+            for k in (3, 6, 12):
+                f[f"dpd_max_{k}"] = np.nanmax(np.where(np.isnan(w(D, k)), -1, w(D, k)), axis=1)
+            for k in (6, 12):
+                f[f"late_cnt_{k}"] = np.nansum(w(D, k) > 0, axis=1)
+            f["dpd_d1"] = D[:, t] - (D[:, t - 1] if t >= 1 else np.nan)
+            f["dpd_d3"] = D[:, t] - (D[:, t - 3] if t >= 3 else np.nan)
+            hist = D[:, :t + 1]
+            f["ever_90"] = (np.nan_to_num(hist, nan=0) >= 90).any(axis=1).astype(float)
+            late = np.nan_to_num(hist, nan=0) > 0
+            f["months_since_late"] = np.where(late.any(axis=1), np.argmax(late[:, ::-1], axis=1), 99)
+            f["months_on_book"] = (~np.isnan(hist)).sum(axis=1)
+            lim = np.where(self.limit > 0, self.limit, np.nan)
+            f["balance"] = B[:, t]
+            f["limit"] = self.limit
+            util = B / lim[:, None]
+            f["util"] = util[:, t]
+            f["util_d3"] = util[:, t] - (util[:, t - 3] if t >= 3 else np.nan)
+            f["util_mean_6"] = np.nanmean(w(util, 6), axis=1)
+            f["bal_ratio_3"] = B[:, t] / np.where(t >= 3, B[:, t - 3], np.nan)
+            pr = np.clip(PAID / np.where(DUE > 0, DUE, np.nan), 0, 5)
+            f["pay_ratio"] = pr[:, t]
+            f["pay_ratio_mean_3"] = np.nanmean(w(pr, 3), axis=1)
+            f["pay_ratio_min_6"] = np.nanmin(np.where(np.isnan(w(pr, 6)), 9, w(pr, 6)), axis=1)
+            f["short_pay_cnt_6"] = np.nansum(w(pr, 6) < 0.99, axis=1)
+            f["due_to_limit"] = DUE[:, t] / lim
+            f["spend_mean_3"] = np.nanmean(w(SP, 3), axis=1)
+            f["spend_to_limit"] = f["spend_mean_3"] / lim
+            f["spend_trend"] = f["spend_mean_3"] - np.nanmean(SP[:, max(0, t - 5):max(1, t - 2)], axis=1)
+            a = self.acc
+            f["annual_rate"] = a["annual_rate"].to_numpy(float)
+            f["tenor_months"] = a["tenor_months"].to_numpy(float)
+            f["installment_to_limit"] = a["installment"].to_numpy(float) / lim
+            snap = pd.Period(self.months[t], "M")
+            f["months_open"] = np.array([(snap - m).n if pd.notna(m) else np.nan for m in self.open_month], float)
+            c = self.cust
+            for col in ("age", "monthly_salary", "tenure_years"):
+                f[col] = c[col].to_numpy(float)
+            # customer's own monthly banking (debit account)
+            SAL, EB, DSP, CASH, DC = (self._cust_mat(M) for M in (self.SAL, self.EB, self.DS, self.CASH, self.DC))
+            prev_sal = np.nanmean(SAL[:, max(0, t - 6):t], axis=1) if t >= 1 else np.full(len(self.ids), np.nan)
+            f["salary_now"] = SAL[:, t]
+            f["salary_drop"] = SAL[:, t] / prev_sal
+            f["no_salary_3"] = np.nansum(w(SAL, 3) <= 0, axis=1)
+            f["end_balance"] = EB[:, t]
+            f["end_balance_d3"] = EB[:, t] - (EB[:, t - 3] if t >= 3 else np.nan)
+            f["cash_to_salary_3"] = np.nanmean(w(CASH, 3), axis=1) / np.where(prev_sal > 0, prev_sal, np.nan)
+            f["debit_spend_3"] = np.nanmean(w(DSP, 3), axis=1)
+            f["debit_count_trend"] = DC[:, t] - np.nanmean(DC[:, max(0, t - 6):t], axis=1) if t >= 1 else np.nan
+            f["installment_to_salary"] = a["installment"].to_numpy(float) / c["monthly_salary"].to_numpy(float)
+        df = pd.DataFrame(f)
+        # same customer, same month: other accounts' lateness and total utilisation
+        cur = pd.DataFrame({"c": self.cust_of, "dpd": np.nan_to_num(D[:, t], nan=np.nan), "bal": B[:, t], "lim": self.limit,
+                            "late": (np.nan_to_num(D[:, t], nan=0) > 0).astype(float), "alive": ~np.isnan(D[:, t])})
+        cur = cur[cur["alive"]]
+        g = cur.groupby("c")
+        agg = pd.DataFrame({"cust_n_accounts": g.size(), "cust_max_dpd": g["dpd"].max(), "cust_late_all": g["late"].sum(),
+                            "cust_util": g["bal"].sum() / g["lim"].sum().where(lambda s: s > 0)})
+        df = pd.concat([df, agg.reindex(self.cust_of).reset_index(drop=True)], axis=1)
+        df["cust_late_other"] = df["cust_late_all"] - (np.nan_to_num(D[:, t], nan=0) > 0)
+        df = df.drop(columns="cust_late_all")
+        df["product"] = self.acc["product"].astype(str).to_numpy()
+        for col in ("employer_type", "segment"):
+            df[col] = c[col].astype(str).to_numpy()
+        df.insert(0, "account_id", self.ids)
+        return df
+
+
+# ===================================================================================================== fraud
+FRAUD_CATS = ["channel", "category"]
+_BIG = np.int64(10 ** 9)      # separates groups in int64 sort keys (> any time span in seconds)
+
+
+def _codes(*cols):
+    if len(cols) == 1:
+        return pd.factorize(cols[0])[0].astype(np.int64)
+    return pd.MultiIndex.from_arrays(cols).factorize()[0].astype(np.int64)
+
+
+def _prior(key, secs, val, window=None):
+    """Count and sum of `val` over rows with the same key and time in [t - window, t) (all history if window is None)."""
+    order = np.lexsort((secs, key))
+    k, s, v = key[order], secs[order], val[order]
+    comp = k * _BIG + s
+    right = np.searchsorted(comp, comp, side="left")
+    lo = k * _BIG + (np.maximum(s - window, 0) if window else 0)
+    left = np.searchsorted(comp, lo, side="left")
+    cs = np.concatenate([[0.0], np.cumsum(v)])
+    cnt, tot = np.empty(len(key)), np.empty(len(key))
+    cnt[order], tot[order] = right - left, cs[right] - cs[left]
+    return cnt, tot
+
+
+def _known_labels(key, secs, ev_mask, ev_secs, y):
+    """Per row: labelled events with the same key whose label was known strictly before the row's time, and frauds among them."""
+    ek, es, ey = key[ev_mask], ev_secs[ev_mask], y[ev_mask]
+    o = np.lexsort((es, ek))
+    ek, es, ey = ek[o], es[o], ey[o]
+    comp = ek * _BIG + es
+    hi = np.searchsorted(comp, key * _BIG + secs, side="left")
+    lo = np.searchsorted(comp, key * _BIG, side="left")
+    cs = np.concatenate([[0.0], np.cumsum(ey)])
+    return hi - lo, cs[hi] - cs[lo]
+
+
+def fraud_table(data, with_labels=True):
+    """All payments (sorted by time) with point-in-time features. `is_fraud` is NaN where no label exists."""
+    tx = read(data, "transactions")
+    mer = read(data, "merchants").rename(columns={"country": "m_country"})
+    t = tx.merge(mer, on="merchant_id", how="left")
+    t["ts"] = pd.to_datetime(t["ts"])
+    lab_path = Path(data) / "fraud_train_labels.csv"
+    if with_labels and lab_path.exists():
+        t = t.merge(read(data, "fraud_train_labels"), on="txn_id", how="left")
+    else:
+        t["is_fraud"] = np.nan
+    t = t.sort_values(["ts", "txn_id"], kind="stable").reset_index(drop=True)
+    origin = pd.Timestamp("2025-01-01")                       # fixed, so removing rows never shifts the clock
+    secs = ((t["ts"] - origin).dt.total_seconds()).to_numpy().astype(np.int64)
+    amt = t["amount_kwd"].to_numpy(float)
+    ones = np.ones(len(t))
+    card = _codes(t["account_id"].to_numpy())
+
+    f = pd.DataFrame(index=t.index)
+    f["amount"] = amt
+    f["log_amount"] = np.log1p(amt)
+    f["hour"] = t["ts"].dt.hour
+    f["dow"] = t["ts"].dt.dayofweek
+    f["is_night"] = f["hour"].isin([0, 1, 2, 3, 4, 5]).astype(int)
+
+    cnt, tot = _prior(card, secs, amt)
+    _, sq = _prior(card, secs, amt ** 2)
+    with np.errstate(all="ignore"):
+        mean = np.where(cnt > 0, tot / np.maximum(cnt, 1), np.nan)
+        var = np.where(cnt > 1, sq / np.maximum(cnt, 1) - mean ** 2, np.nan)
+        f["card_prior_cnt"] = cnt
+        f["card_is_new"] = (cnt == 0).astype(int)
+        f["card_prior_mean"] = mean
+        f["amt_to_mean"] = amt / mean
+        f["amt_z"] = (amt - mean) / np.sqrt(np.clip(var, 1, None))
+    # previous payment time and largest earlier amount, strictly earlier timestamps
+    order = np.lexsort((secs, card))
+    k_o, s_o, a_o = card[order], secs[order], amt[order]
+    first_tie = np.r_[True, (k_o[1:] != k_o[:-1]) | (s_o[1:] != s_o[:-1])]
+    first_card = np.r_[True, k_o[1:] != k_o[:-1]]
+    tie_start = np.maximum.accumulate(np.where(first_tie, np.arange(len(k_o)), 0))
+    run_max = pd.Series(a_o).groupby(k_o).cummax().to_numpy()
+    prev = tie_start - 1
+    ok = (prev >= 0) & ~first_card[tie_start]
+    pmax, pprev = np.full(len(t), np.nan), np.full(len(t), np.nan)
+    pmax[order] = np.where(ok, run_max[np.maximum(prev, 0)], np.nan)
+    pprev[order] = np.where(ok, s_o[np.maximum(prev, 0)], np.nan)
+    f["card_prior_max"] = pmax
+    f["amt_to_max"] = amt / pmax
+    f["secs_since_prev"] = secs - pprev
+
+    for name, wsec in (("1h", 3600), ("24h", 86400), ("7d", 7 * 86400)):
+        c, s = _prior(card, secs, amt, wsec)
+        f[f"cnt_{name}"], f[f"sum_{name}"] = c, s
+
+    def novelty(col, name):
+        c, _ = _prior(_codes(t["account_id"].to_numpy(), t[col].astype(str).to_numpy()), secs, ones)
+        f[f"card_{name}_prior_cnt"] = c
+        f[f"new_{name}"] = ((c == 0) & (cnt > 0)).astype(int)
+        return c
+
+    cm = novelty("merchant_id", "merchant")
+    cc = novelty("channel", "channel")
+    novelty("country", "country")
+    f["card_channel_share"] = np.where(cnt > 0, cc / np.maximum(cnt, 1), np.nan)
+    f["merchant_prior_cnt"], _ = _prior(_codes(t["merchant_id"].to_numpy()), secs, ones)
+    f["foreign"] = (t["country"].astype(str) != "KW").astype(int)
+    f["merchant_country_diff"] = (t["country"].astype(str) != t["m_country"].astype(str)).astype(int)
+    # streaks: new merchants / foreign payments on this card in the last hour and day (earlier payments only)
+    for col, name in (("new_merchant", "new_merch"), ("foreign", "foreign")):
+        for wname, wsec in (("1h", 3600), ("24h", 86400)):
+            f[f"{name}_{wname}"] = _prior(card, secs, f[col].to_numpy(float), wsec)[1]
+    # devices: blank is information; counts only for payments that carry a device
+    has_dev = t["device_id"].notna().to_numpy()
+    f["has_device"] = has_dev.astype(int)
+    dev = t["device_id"].fillna("").to_numpy()
+    dev_all, _ = _prior(_codes(dev), secs, ones)
+    dev_card, _ = _prior(_codes(dev, t["account_id"].to_numpy()), secs, ones)
+    f["device_prior_cnt"] = np.where(has_dev, dev_all, np.nan)
+    f["device_other_cards_prior"] = np.where(has_dev, dev_all - dev_card, np.nan)
+    f["new_device"] = np.where(has_dev, ((dev_card == 0) & (cnt > 0)).astype(float), np.nan)
+
+    # label-based: only labels already reported (payment time + delay) strictly before this payment
+    y = t["is_fraud"].fillna(0).to_numpy(float)
+    ev = t["is_fraud"].notna().to_numpy()
+    ev_secs = secs + LABEL_DELAY_DAYS * 86400
+    n_all, f_all = _known_labels(np.zeros(len(t), np.int64), secs, ev, ev_secs, y)
+    prior = np.where(n_all > 0, (f_all + 1) / (n_all + 100), 0.004)
+    n_m, f_m = _known_labels(_codes(t["merchant_id"].to_numpy()), secs, ev, ev_secs, y)
+    f["merchant_fraud_rate"] = (f_m + 20 * prior) / (n_m + 20)
+    _, f_c = _known_labels(card, secs, ev, ev_secs, y)
+    f["card_prior_fraud"] = (f_c > 0).astype(int)
+    _, f_d = _known_labels(_codes(dev), secs, ev, ev_secs, y)
+    f["device_prior_fraud"] = np.where(has_dev, (f_d > 0).astype(float), np.nan)
+
+    f["channel"] = t["channel"].astype(str)
+    f["category"] = t["category"].fillna("unknown").astype(str)
+    f.insert(0, "txn_id", t["txn_id"].to_numpy())
+    f["ts"] = t["ts"]
+    f["is_fraud"] = t["is_fraud"]
+    return f
+
+
+def model_columns(df, task):
+    drop = {"account_id", "txn_id", "ts", "is_fraud", "default_6m", "exposure_kwd", "snapshot"}
+    return [c for c in df.columns if c not in drop]
+
+
+def to_matrix(df, cols, cats, levels):
+    """Categoricals as fixed integer codes (levels learned in training; unseen -> -1 -> treated as missing)."""
+    X = df[cols].copy()
+    for c in cats:
+        if c in X:
+            X[c] = pd.Categorical(X[c].astype(str), categories=levels[c]).codes.astype(float)
+            X.loc[X[c] < 0, c] = np.nan
+    return X.astype(float)

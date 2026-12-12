@@ -5,6 +5,7 @@ Loads the models saved by train.py (handover/models/), never trains. Works on th
 """
 import argparse
 import sys
+import traceback
 import warnings
 from pathlib import Path
 
@@ -21,39 +22,55 @@ warnings.filterwarnings("ignore")
 VALUE_SCALE = 50.0   # p_fraud = v / (v + 50) with v = P(fraud) x amount in KWD: per-row, keeps the money ranking
 
 
-def main(data, out, credit_only=False):
-    out.mkdir(parents=True, exist_ok=True)
-    # ---- Task 1: credit, at the last month-end in the data
+def predict_credit(data, out):
+    """Task 1: credit, at the last month-end in the data."""
     credit = joblib.load(HERE / "models" / "credit.joblib")
     cd = CreditData(data)
     last = len(cd.months) - 1
     f = cd.features(last, cashflow=any(c.startswith("flow_") for c in credit["cols"]))
     ids = read(data, "credit_test_accounts")
-    # The kit's reaction check can push DPD above 90 while retaining the requested IDs.
+    if ids.empty or ids.account_id.isna().any():
+        raise ValueError("credit_test_accounts.csv is empty or has a blank account_id")
+    # The kit's reaction check can push DPD above 90 while retaining the requested IDs. An account with no row at the
+    # last month-end (or no history at all) is still scored: its missing features go to the model as missing values.
     observed = cd.ids[np.isfinite(cd.D[:, last])]
-    if ids.empty or ids.account_id.isna().any() or not ids.account_id.isin(observed).all():
-        raise ValueError("Missing test account at the last month-end")
-    if cd.acc.customer_id.isna().any():
-        raise ValueError("Missing customer_id in accounts.csv")
-    test = ids.merge(f, on="account_id", how="left", validate="one_to_one", indicator=True, sort=False)
-    if not test.account_id.equals(ids.account_id) or not test["_merge"].eq("both").all():
+    unseen = ~ids.account_id.isin(observed)
+    if unseen.any():
+        print(f"warning: {int(unseen.sum())} requested accounts have no data at {cd.months[last]}; scored from missing values",
+              file=sys.stderr)
+    test = ids[["account_id"]].merge(f, on="account_id", how="left", validate="many_to_one", sort=False)
+    if not test.account_id.equals(ids.account_id):
         raise ValueError("Credit predictions must match every requested account in order")
     p = np.clip(predict(credit, test), 1e-6, 1 - 1e-6)
     if not np.isfinite(p).all():
         raise ValueError("Credit probabilities must be finite")
     pd.DataFrame({"account_id": test.account_id, "p_default": np.round(p, 8)}).to_csv(out / "credit_submission.csv", index=False)
-    if credit_only:
-        print("Wrote", out / "credit_submission.csv")
-        return
+    print("Wrote", out / "credit_submission.csv")
 
-    # ---- Task 2: fraud, every payment scored from itself and earlier payments only
+
+def predict_fraud(data, out):
+    """Task 2: fraud, every payment scored from itself and earlier payments only."""
     fraud = joblib.load(HERE / "models" / "fraud.joblib")
     ft = fraud_table(data)
     test = read(data, "fraud_test_ids").merge(ft, on="txn_id", how="left")
     v = predict(fraud, test) * test["amount"].to_numpy(float)
     v = np.nan_to_num(v, nan=0.0)
     pd.DataFrame({"txn_id": test.txn_id, "p_fraud": np.round(v / (v + VALUE_SCALE), 10)}).to_csv(out / "fraud_submission.csv", index=False)
-    print("Wrote", out / "credit_submission.csv", "and", out / "fraud_submission.csv")
+    print("Wrote", out / "fraud_submission.csv")
+
+
+def main(data, out, credit_only=False):
+    out.mkdir(parents=True, exist_ok=True)
+    tasks = [predict_credit] if credit_only else [predict_credit, predict_fraud]
+    failed = []
+    for task in tasks:                 # one task failing never stops the other from being written
+        try:
+            task(data, out)
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+            failed.append(task.__name__)
+    if failed:
+        sys.exit(f"FAILED: {', '.join(failed)}")
 
 
 if __name__ == "__main__":

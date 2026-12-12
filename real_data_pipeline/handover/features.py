@@ -33,7 +33,10 @@ class CreditData:
         am = read(data, "account_months")
         acc = read(data, "accounts")
         cust = read(data, "customers")
-        cm = read(data, "customer_months")
+        cm_cols = ["customer_id", "month_end", "salary_credit", "end_balance", "debit_spend", "cash_withdrawn", "debit_count"]
+        # customer_months is optional in the organizers' spec: without it the banking features are missing (NaN), not a crash
+        cm = read(data, "customer_months") if (Path(data) / "customer_months.csv").exists() else pd.DataFrame(columns=cm_cols)
+        cm = cm.reindex(columns=list(dict.fromkeys(list(cm.columns) + cm_cols)))
         self.months = sorted(am["month_end"].unique())
         idx = pd.Index(sorted(am["account_id"].unique()), name="account_id")
         piv = lambda col: am.pivot(index="account_id", columns="month_end", values=col).reindex(index=idx, columns=self.months).to_numpy(float)

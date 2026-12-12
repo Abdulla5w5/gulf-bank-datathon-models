@@ -18,7 +18,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.impute import MissingIndicator, SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import OneHotEncoder, QuantileTransformer
+from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, QuantileTransformer
 
 warnings.filterwarnings("ignore")
 K = Path(__file__).resolve().parent.parent
@@ -42,7 +42,8 @@ def fit_logreg(tr):
         ("cat", make_pipeline(SimpleImputer(strategy="constant", fill_value=-1),
                               OneHotEncoder(handle_unknown="ignore")), cat),
     ])
-    model = make_pipeline(prep, LogisticRegression(C=0.05, max_iter=1000))
+    noinf = FunctionTransformer(lambda d: d.replace([np.inf, -np.inf], np.nan))   # ratios with a zero denominator
+    model = make_pipeline(noinf, prep, LogisticRegression(C=0.05, max_iter=1000))
     model.fit(X, tr.default_6m.astype(int))
     return {"model": model, "cols": cols, "cats": CREDIT_CATS, "levels": levels}
 

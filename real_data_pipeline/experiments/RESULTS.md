@@ -102,3 +102,23 @@ from perfect calibration on Nov 2025 is about +0.024.
 
 Isotonic ties cost ranking (the scorer treats tied p as one block). Platt 3/4, centered 3/4 with Nov interval [-0.0013, +0.0039]:
 noise. Calibration is exhausted as a lever.
+
+## Credit: blend weight / form chosen on training data (all rejected)
+`experiments/credit_blendweight.py`. Out-of-fold best weight jumped between windows (0.2, 0.3, 0.8, 0.6).
+
+| Variant | May all | May unseen | Nov all | Nov unseen |
+|---|---|---|---|---|
+| Current 50/50 | 0.6405 | 0.6275 | 0.6313 | 0.7162 |
+| OOF weight | 0.6378 | 0.6249 | 0.6263 | 0.7147 |
+| Logit average | 0.6395 | 0.6267 | 0.6312 | 0.7161 |
+| Rank blend | 0.6405 | 0.6247 | 0.6305 | 0.7168 |
+
+## Credit: within-snapshot relative-position features (rejected)
+`experiments/credit_relative.py`. Percentile of 14 key features within the snapshot and within product.
+
+| Variant | May all | May unseen | Nov all | Nov unseen |
+|---|---|---|---|---|
+| Current | 0.6405 | 0.6275 | **0.6313** | **0.7162** |
+| Relative | **0.6422** | **0.6319** | 0.6310 | 0.7134 |
+
+2/4; Nov interval [-0.0061, +0.0092]. Rejected. Final credit model: the 50/50 blend plus the customer_months fallback.

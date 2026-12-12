@@ -59,6 +59,8 @@ def evaluate(data, scorer):
             models = fit_group_models(x[fit], tr.target[fit], owners)
             group = base.copy()
             group[current] = np.mean([m.predict_proba(test[current])[:, 1] for m in models], axis=0)
+            np.save(folder / f"group-{date}-{unseen}.npy", group)
+            np.save(folder / f"late-{date}-{unseen}.npy", 3 * base - 2 * raw)
             predictions["group"] = (2 * base + group) / 3
             predictions["group_smooth"] = blend_current(models, cd, t, rows, base)
             np.testing.assert_allclose(predictions["group_smooth"],

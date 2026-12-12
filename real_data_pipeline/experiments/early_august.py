@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from credit_stress import T, ROOT, baseline
 from early import fit_current, blend_current
-from roll import fit_overdue, blend_overdue
+from roll import fit_overdue, blend_overdue, fit_timing, blend_timing
 
 
 def evaluate(data, scorer):
@@ -26,8 +26,9 @@ def evaluate(data, scorer):
         valid, p = baseline(cd, date, False)
     overdue = blend_overdue(fit_overdue(cd, months), cd, t, valid, p)
     current = blend_current(fit_current(cd, months), cd, t, valid, overdue)
+    timing = blend_timing(fit_timing(cd, T.CREDIT_FIRST_SNAP, date), cd, t, valid, current)
     result = {}
-    for name, pred in (("overdue", overdue), ("group_smooth", current)):
+    for name, pred in (("overdue", overdue), ("group_smooth", current), ("timing", timing)):
         scores = metric(pred.tolist(), valid.default_6m.tolist(), valid.exposure_kwd.tolist()).metrics()
         result[name] = {k: scores[k] for k in ("score", "ap", "lce")}
         result[name]["caught"] = int(valid.default_6m.iloc[np.argsort(-pred)[:len(pred)//20]].sum())

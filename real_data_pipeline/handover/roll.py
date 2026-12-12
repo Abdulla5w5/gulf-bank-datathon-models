@@ -86,3 +86,37 @@ def blend_overdue(model, cd, t, rows, baseline):
     result = baseline.copy()
     result[active] = (2 * baseline[active] + model.predict_proba(features)[:, 1]) / 3
     return result
+
+
+def fit_timing(cd, first, cutoff, included=None):
+    """Use observed months up to the first default or the cutoff, whichever comes first."""
+    end = cd.t(cutoff)
+    samples = []
+    for t in range(cd.t(first), end):
+        active = cd.alive(t) & (cd.D[:, t] > 0)
+        if included is not None:
+            active &= included
+        features = state(cd, t).loc[active]
+        for k in range(1, min(6, end - t) + 1):
+            event = cd.D[:, t + k] >= 90
+            rows = features.loc[cd.ids[active]].copy()
+            rows["month"] = k
+            rows["target"] = event[active]
+            samples.append(rows)
+            active &= ~event
+    training = pd.concat(samples, ignore_index=True)
+    target = training.pop("target")
+    return train_state(training, target)
+
+
+def blend_timing(model, cd, t, rows, baseline):
+    active = rows.dpd.between(0, 90, inclusive="neither").to_numpy()
+    if t < 4 or not active.any():
+        return baseline
+    features = state(cd, t).loc[rows.loc[active, "account_id"]]
+    survival = np.ones(len(features))
+    for k in range(1, 7):
+        survival *= 1 - model.predict_proba(features.assign(month=k))[:, 1]
+    result = baseline.copy()
+    result[active] = (3 * baseline[active] + (1 - survival)) / 4
+    return result

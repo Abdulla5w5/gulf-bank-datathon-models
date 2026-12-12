@@ -195,8 +195,9 @@ def main():
         bundle = fit("credit", tr, "default_6m", CREDIT_CATS, credit_backend)
         # Hazard blend: won all four checks (full May and Nov 2025 windows, and unseen customers in both).
         bundle["hazard"] = fit_hazard(cd, CREDIT_VAL_SNAP if a.validate else months[-1])
-        from roll import blend_overdue, fit_overdue
+        from roll import blend_overdue, fit_overdue, blend_timing, fit_timing
         bundle["overdue"] = fit_overdue(cd, snaps)
+        bundle["timing"] = fit_timing(cd, CREDIT_FIRST_SNAP, CREDIT_VAL_SNAP if a.validate else months[-1])
         from early import blend_current, fit_current
         bundle["current"] = fit_current(cd, snaps)
         print(f"credit: trained on {len(tr):,} rows from {len(snaps)} snapshots, default rate {tr.default_6m.mean():.4f} ({credit_backend}, {time.time() - t0:.0f}s)")
@@ -207,6 +208,7 @@ def main():
             va = credit_rows(cd, [CREDIT_VAL_SNAP], cashflow=True)
             p = predict(bundle, va)
             p = blend_overdue(bundle["overdue"], cd, cd.t(CREDIT_VAL_SNAP), va, p)
+            p = blend_timing(bundle["timing"], cd, cd.t(CREDIT_VAL_SNAP), va, p)
             p = blend_current(bundle["current"], cd, cd.t(CREDIT_VAL_SNAP), va, p)
             m = credit_eval(p.tolist(), va.default_6m.tolist(), va.exposure_kwd.fillna(0).tolist()).metrics()
             base = credit_eval(np.where(va.dpd > 0, va.dpd / 90, 0.01).tolist(), va.default_6m.tolist(), va.exposure_kwd.fillna(0).tolist()).metrics()
@@ -219,33 +221,35 @@ def main():
 
     if a.task in ("both", "fraud"):
         t1 = time.time()
-        ft = fraud_table(data)
+        ft = fraud_table(data, tickets=True, labeled_only=True)
         lab = ft[ft.is_fraud.notna()]
         if a.validate:
             avail = lab.ts + pd.Timedelta(days=LABEL_DELAY_DAYS)
             tr, va = lab[(lab.ts < FRAUD_VAL_START) & (avail <= FRAUD_VAL_START)], lab[lab.ts >= FRAUD_VAL_START]
         else:
             tr = lab
-        # The fraud score counts money saved, so payments teach in proportion to log(amount). Chosen because it beat
-        # unweighted training on two separate windows (Dec-Feb 0.856 -> 0.866, Mar-May 0.891 -> 0.894).
+        # Weight larger losses more without letting the largest tickets dominate.
         weight = np.log1p(tr.amount.to_numpy(float))
-        bundle = fit("fraud", tr, "is_fraud", FRAUD_CATS, backend, sample_weight=weight / weight.mean())
-        print(f"fraud: trained on {len(tr):,} payments, {int(tr.is_fraud.sum())} frauds ({backend}, {time.time() - t1:.0f}s)")
+        fraud_backend = "sklearn" if a.backend == "auto" else backend
+        bundle = fit("fraud", tr, "is_fraud", FRAUD_CATS, fraud_backend, sample_weight=weight / weight.mean())
+        print(f"fraud: trained on {len(tr):,} payments, {int(tr.is_fraud.sum())} frauds ({fraud_backend}, {time.time() - t1:.0f}s)")
         if a.validate:
-            sys.path.insert(0, str(HERE.parent / "tools"))
-            import ds_scoring as S
+            scorer = next(path for directory in (data.resolve().parent / "tools", HERE.parent / "tools")
+                          for path in (directory / "ds_scoring.py", directory / "ds_scoring.pyw") if path.is_file())
+            fraud_eval = runpy.run_path(str(scorer))["FraudEval"]
             p = predict(bundle, va)
             y, amt = va.is_fraud.astype(int).tolist(), va.amount.tolist()
             for name, pr in (("p x amount", p * va.amount.to_numpy()), ("probability", p), ("amount only", va.amount.to_numpy())):
-                m = S.FraudEval(pr.tolist(), y, amt).metrics()
+                m = fraud_eval(pr.tolist(), y, amt).metrics()
                 print(f"  FRAUD check {name:12s}: score {m['score']:.4f} | caught {m['caught']:.0f}/{m['fraud']:.0f} frauds in {m['alerts']} reviews | net {m['net_kwd']:,.0f} KWD")
             v = p * va.amount.to_numpy()
+            (HERE.parent / "work").mkdir(exist_ok=True)
             pd.DataFrame({"txn_id": va.txn_id, "p_fraud": np.round(v / (v + 50.0), 10)}).to_csv(HERE.parent / "work" / "val_fraud.csv", index=False)
         else:
             joblib.dump(bundle, out / "fraud.joblib", compress=3)
 
     if not a.validate and a.task != "credit":
-        (out / "trained.json").write_text(json.dumps({"backend": backend, "data": str(data), "seconds": round(time.time() - t0)}, indent=2))
+        (out / "trained.json").write_text(json.dumps({"backend": fraud_backend, "data": data.name, "seconds": round(time.time() - t0)}, indent=2))
     print(f"done in {time.time() - t0:.0f}s")
 
 

@@ -1,5 +1,43 @@
 # Improvement tests (official scorer, two time windows)
 
+## Fraud payment behaviour and affordability
+
+| Model | Dec–Feb | Mar–May | Dec–Feb caught | Mar–May caught |
+|---|---:|---:|---:|---:|
+| Previous model | 0.86813 | 0.89177 | 536 | 558 |
+| Market, merchant and device context | 0.89980 | 0.90839 | 579 | 610 |
+| Payment sequences without label predictors | 0.91211 | 0.91335 | 629 | 676 |
+| Sequences plus affordability and recurring purchases | 0.92023 | 0.92665 | 648 | 712 |
+
+The selected fraud classifier uses log-amount training weights. It combines strictly prior merchant, device and card histories with amount relative to salary and limit, repeated purchases and recurring payment times. Training excludes payments whose labels would arrive after the validation cutoff. The selected model requires no labels at prediction time. The original model simulated without historical labels scored 0.85308 and 0.88543. The new model saved an additional 6,822 and 4,275 KWD in these historical windows versus the original model with rolling labels, at the same budgets of 1,308 and 1,341 alerts.
+
+Paired 95% score change intervals across 300 card resamples were +0.02425 to +0.08402 and +0.00926 to +0.05814. The new model also led in both periods when separately increasing the weight of foreign payments, contactless purchases and payments after a small charge. These scenarios are historical sensitivity checks. The hidden portfolio score is unknown.
+
+Run these experiments in order with the same kit. They share local intermediate data in work/context. The final model was fitted on 781,503 payments including 2,716 frauds. The handover passed exact replay, cutoff and reaction checks on the original portfolio.
+
+```sh
+python experiments/fraud_context.py DATA SCORER
+python experiments/fraud_sequences.py DATA SCORER
+python experiments/fraud_ticket.py DATA SCORER
+python experiments/fraud_uncertainty.py DATA SCORER
+```
+
+## Credit time to first default for overdue accounts
+
+The new model estimates the chance of first default at each future month-end among overdue accounts. Each observation contributes through the first default or the cutoff. The six-month probability gets one quarter of the final weight for accounts 1–89 days late. Other accounts use the existing estimates.
+
+| Check | Previous | With timing |
+|---|---:|---:|
+| May all | 0.64948 | 0.64971 |
+| May held out | 0.64241 | 0.64271 |
+| August all | 0.68796 | 0.68848 |
+| November all | 0.63503 | 0.63529 |
+| November held out | 0.72072 | 0.72077 |
+
+The paired November 95% score difference interval was −0.00345 to +0.00228. The gain is small and uncertain. November average precision slipped from 0.66916 to 0.66860 while loss calibration error fell from 0.11927 to 0.11509. August overlaps both outcome periods and the top 5% caught two fewer defaults there. Group averaging for overdue accounts lost both held-out checks. Payment-stage shrinkage, logistic and shallow-tree payment path models lost all four original checks. Raising probabilities in the high-risk tail helped November but hurt May.
+
+Run credit_stress.py and early_check.py as below, then run each of overdue_hazard.py, overdue_groups.py, severity_check.py and credit_paths.py from experiments with the same DATA and SCORER arguments. The production weight was checked with the deployment code in overdue_hazard.py. The local work folder contains per-account validation outputs and stays outside the repository.
+
 ## Accounts current at the scoring date
 
 Five models each train on four of five randomly assigned customer groups. All accounts for a customer stay together. They use only current snapshots with mature labels. Features include card payments relative to prior balances, spending and missed dues across linked cards, and changes in cash withdrawals and debit activity. The average prediction receives one third of the weight at a baseline probability of 10% or higher. Below 10% the weight declines linearly to zero. Overdue accounts retain the overdue specialist blend.

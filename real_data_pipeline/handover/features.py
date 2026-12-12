@@ -277,7 +277,7 @@ def _known_labels(key, secs, ev_mask, ev_secs, y):
     return hi - lo, cs[hi] - cs[lo]
 
 
-def fraud_table(data, with_labels=True):
+def fraud_table(data, with_labels=True, *, context=False, behavior=False, tickets=False, labeled_only=False):
     """All payments (sorted by time) with point-in-time features. `is_fraud` is NaN where no label exists."""
     tx = read(data, "transactions")
     mer = read(data, "merchants").rename(columns={"country": "m_country"})
@@ -288,6 +288,9 @@ def fraud_table(data, with_labels=True):
         t = t.merge(read(data, "fraud_train_labels"), on="txn_id", how="left")
     else:
         t["is_fraud"] = np.nan
+    if labeled_only:
+        # Retain unlabeled history between the first and last known labels.
+        t = t[t.ts <= t.loc[t.is_fraud.notna(), "ts"].max()]
     t = t.sort_values(["ts", "txn_id"], kind="stable").reset_index(drop=True)
     origin = pd.Timestamp("2025-01-01")                       # fixed, so removing rows never shifts the clock
     secs = ((t["ts"] - origin).dt.total_seconds()).to_numpy().astype(np.int64)
@@ -374,10 +377,80 @@ def fraud_table(data, with_labels=True):
 
     f["channel"] = t["channel"].astype(str)
     f["category"] = t["category"].fillna("unknown").astype(str)
+    if context or behavior or tickets:
+        add_payment_context(f, t, card, secs, amt, dev, has_dev)
+    if behavior or tickets:
+        add_behavior(f, card, secs, amt)
     f.insert(0, "txn_id", t["txn_id"].to_numpy())
     f["ts"] = t["ts"]
     f["is_fraud"] = t["is_fraud"]
+    if tickets:
+        from ticket import add_ticket_features
+        add_ticket_features(f, t.account_id.to_numpy(), data)
+        # Train on labels, but never require historical labels as predictors.
+        f.drop(columns=["merchant_fraud_rate", "card_prior_fraud", "device_prior_fraud"], inplace=True)
     return f
+
+
+def add_payment_context(f, t, card, secs, amount, devices, has_device):
+    """Compare each payment with strictly earlier activity in its market."""
+    country = _codes(t.country.fillna("unknown").to_numpy())
+    channel = _codes(f.channel.to_numpy())
+    category = _codes(f.category.to_numpy())
+    merchant = _codes(t.merchant_id.to_numpy())
+    device = _codes(devices)
+    log_amount = np.log1p(amount)
+    total = np.searchsorted(secs, secs, side="left")
+    for name, key in (("country", country), ("market", _codes(country, channel)),
+                      ("merchant", merchant), ("category", category)):
+        count, sums = _prior(key, secs, log_amount)
+        f[f"ctx_{name}_share"] = (count + 1) / (total + 1)
+        f[f"ctx_{name}_price"] = log_amount - sums / np.maximum(count, 1)
+    f["ctx_market_rare"] = (f.ctx_market_share < .001).astype(float)
+    f["ctx_rounded"] = (np.rint(amount * 1000).astype(np.int64) % 10 == 0).astype(float)
+    for name, key in (("card_market", _codes(card, country, channel)),
+                      ("card_category", _codes(card, category))):
+        count, sums = _prior(key, secs, log_amount)
+        f[f"ctx_{name}_count"] = count
+        f[f"ctx_{name}_price"] = log_amount - sums / np.maximum(count, 1)
+    for name, values in (("rare", f.ctx_market_rare.to_numpy()),
+                         ("small", (amount < 2).astype(float)),
+                         ("new_device", f.new_device.fillna(0).to_numpy())):
+        f[f"ctx_{name}_day"] = _prior(card, secs, values, 86400)[1]
+    for name, key in (("country", country), ("channel", channel)):
+        same, _ = _prior(_codes(card, key), secs, amount, 86400)
+        f[f"ctx_other_{name}_day"] = f.cnt_24h - same
+    device_count, _ = _prior(device, secs, amount, 86400)
+    card_count, _ = _prior(_codes(card, device), secs, amount, 86400)
+    f["ctx_device_day"] = np.where(has_device, device_count, np.nan)
+    f["ctx_device_other_day"] = np.where(has_device, device_count - card_count, np.nan)
+
+
+def add_behavior(f, card, secs, amount):
+    """Capture recent sequences of unusual payments before labels have arrived."""
+    physical = f.channel.isin(["pos", "contactless", "atm"]).to_numpy()
+    foreign = f.foreign.to_numpy(bool)
+    log_amount = np.log1p(amount)
+    count = f.card_prior_cnt.to_numpy()
+    _, sums = _prior(card, secs, log_amount)
+    _, squares = _prior(card, secs, log_amount ** 2)
+    mean = sums / np.maximum(count, 1)
+    deviation = np.sqrt(np.maximum(.1, squares / np.maximum(count, 1) - mean ** 2))
+    f["seq_amount_z"] = (log_amount - mean) / deviation
+    f["seq_variability"] = deviation
+    f["seq_physical_foreign"] = (physical & foreign).astype(float)
+    f["seq_domestic_pos"] = ((f.channel == "pos") & ~foreign).astype(float)
+    f["seq_high_category"] = (f.ctx_category_price > .75).astype(float)
+    f["seq_new_large"] = ((f.new_merchant == 1) & (f.ctx_category_price > .5)).astype(float)
+    for name in ("physical_foreign", "domestic_pos", "high_category", "new_large"):
+        _, recent = _prior(card, secs, f["seq_" + name].to_numpy(), 7 * 86400)
+        f[f"seq_{name}_week"] = recent
+    for name, values in (("pos", physical & ~foreign), ("foreign", physical & foreign),
+                         ("device", f.new_device.fillna(0).to_numpy()),
+                         ("unusual", f.ctx_market_rare.to_numpy())):
+        _, past = _prior(card, secs, values.astype(float), 6 * 3600)
+        f[f"seq_{name}_6h"] = past
+    f["seq_large_24h"] = _prior(card, secs, (f.seq_amount_z.to_numpy() > 1.5).astype(float), 86400)[1]
 
 
 def model_columns(df, task):

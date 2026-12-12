@@ -26,8 +26,15 @@ def main(data, out, credit_only=False):
     # ---- Task 1: credit, at the last month-end in the data
     credit = joblib.load(HERE / "models" / "credit.joblib")
     cd = CreditData(data)
-    f = cd.features(len(cd.months) - 1)
+    last = len(cd.months) - 1
+    f = cd.features(last, cashflow=any(c.startswith("flow_") for c in credit["cols"]))
     ids = read(data, "credit_test_accounts")
+    # The kit's reaction check can push DPD above 90 while retaining the requested IDs.
+    observed = cd.ids[np.isfinite(cd.D[:, last])]
+    if ids.empty or ids.account_id.isna().any() or not ids.account_id.isin(observed).all():
+        raise ValueError("Missing test account at the last month-end")
+    if cd.acc.customer_id.isna().any():
+        raise ValueError("Missing customer_id in accounts.csv")
     test = ids.merge(f, on="account_id", how="left", validate="one_to_one", indicator=True, sort=False)
     if not test.account_id.equals(ids.account_id) or not test["_merge"].eq("both").all():
         raise ValueError("Credit predictions must match every requested account in order")

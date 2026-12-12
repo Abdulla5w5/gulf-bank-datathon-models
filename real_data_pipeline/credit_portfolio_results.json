@@ -1,0 +1,116 @@
+{
+  "development_choice": "cashflow",
+  "frozen_multipliers": {
+    "incumbent": 1.0,
+    "cashflow": 1.0,
+    "blend": 1.0
+  },
+  "stages": {
+    "calibration": {
+      "cutoff": "2025-02-28",
+      "training_through": "2024-08-31",
+      "train_rows": 55559,
+      "accounts": 18619,
+      "defaults": 593,
+      "scores": {
+        "incumbent": {
+          "score": 0.6146725387080173,
+          "ap": 0.6524237479988435,
+          "lce": 0.13685620153201114,
+          "loss_ratio": 1.076073081838598,
+          "mix_scenario_score": 0.6242493440131146
+        },
+        "cashflow": {
+          "score": 0.6223914754489467,
+          "ap": 0.6522500808163423,
+          "lce": 0.09580945306421969,
+          "loss_ratio": 1.0551621945154255,
+          "mix_scenario_score": 0.6272453819626124
+        },
+        "blend": {
+          "score": 0.6196367467494167,
+          "ap": 0.6502165137922237,
+          "lce": 0.0995390393493401,
+          "loss_ratio": 1.046477495674445,
+          "mix_scenario_score": 0.6249424036474811
+        }
+      }
+    },
+    "development": {
+      "cutoff": "2025-05-31",
+      "training_through": "2024-11-30",
+      "train_rows": 111693,
+      "accounts": 18664,
+      "defaults": 618,
+      "scores": {
+        "incumbent": {
+          "score": 0.6352008231263173,
+          "ap": 0.6623064768700158,
+          "lce": 0.07960690059750004,
+          "loss_ratio": 0.9878051548596353,
+          "mix_scenario_score": 0.6238693188130727
+        },
+        "cashflow": {
+          "score": 0.6383112009922269,
+          "ap": 0.6691576819052418,
+          "lce": 0.09889375382051373,
+          "loss_ratio": 0.9864571371928167,
+          "mix_scenario_score": 0.628867212192415
+        },
+        "blend": {
+          "score": 0.6373517701751307,
+          "ap": 0.6696945788689982,
+          "lce": 0.10647920705094203,
+          "loss_ratio": 0.9837712941951414,
+          "mix_scenario_score": 0.6281940282998771
+        }
+      }
+    },
+    "official_window": {
+      "cutoff": "2025-11-30",
+      "training_through": "2025-05-31",
+      "train_rows": 279683,
+      "accounts": 23094,
+      "defaults": 715,
+      "scores": {
+        "incumbent": {
+          "score": 0.6248441928087749,
+          "ap": 0.6550215341799199,
+          "lce": 0.09914819071459934,
+          "loss_ratio": 0.9197334554097157,
+          "mix_scenario_score": 0.6130808087290103
+        },
+        "cashflow": {
+          "score": 0.6290215633514403,
+          "ap": 0.6627829094935483,
+          "lce": 0.11752086186205694,
+          "loss_ratio": 0.9225720506392308,
+          "mix_scenario_score": 0.620795182133928
+        }
+      }
+    },
+    "unseen_customers": {
+      "cutoff": "2025-11-30",
+      "training_through": "2025-05-31",
+      "train_rows": 223607,
+      "accounts": 4632,
+      "defaults": 155,
+      "scores": {
+        "incumbent": {
+          "score": 0.7080029148309135,
+          "ap": 0.7491798615132554,
+          "lce": 0.14626771612570139,
+          "loss_ratio": 0.9641926581111974,
+          "mix_scenario_score": 0.6750742504617273
+        },
+        "cashflow": {
+          "score": 0.6983584629920275,
+          "ap": 0.7419576290742801,
+          "lce": 0.15763642978582537,
+          "loss_ratio": 0.9598845049015879,
+          "mix_scenario_score": 0.6647312823528659
+        }
+      }
+    }
+  }
+}

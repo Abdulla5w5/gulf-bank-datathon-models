@@ -76,3 +76,21 @@ Honest check on the main data, Nov 2025 validation restricted to customers who l
 
 The model ranks and calibrates at least as well on this population as overall, so no robustness-specific change was made:
 adapting to the new customers could only risk the original-portfolio score (28 points) for no supported gain.
+
+## Fraud robustness: the new portfolio
+Profile of the new portfolio's test payments (June–Nov 2026) against the main test period: amounts about half (median 11.6
+vs 20.0 KWD), more foreign (25.5% vs 17.4%) and contactless (26% vs 19%) payments, slightly more 1-hour bursts, the same
+device sharing and card novelty. The clearest new signal is **card testing**: payments under 1 KWD are 4x as common
+(0.83% vs 0.20%), and payments that follow a tiny one within 24h are 3x as common (0.32% vs 0.11%).
+
+The training labels already contain this pattern: a payment of 2 KWD or more within 24h of a tiny payment on the same card
+is fraud 33% of the time (0.27% otherwise). We tested three past-only card-testing features (tiny payments in the last
+1h/24h/7d) on both windows, and under a scenario that reweights the validation to the new portfolio's 3x card-testing rate:
+
+| Variant | Dec–Feb | Mar–May | Scenario Dec–Feb | Scenario Mar–May |
+|---|---|---|---|---|
+| Current fraud model | 0.8681 | 0.8918 | 0.8947 | 0.9032 |
+| + card-testing features | 0.8659 | 0.8928 | 0.8941 | 0.9055 |
+
+Mixed on both, so not adopted: the current model already captures card-testing follow-ups through its novelty and speed
+features (its scenario scores are higher than its original ones). The fraud model is unchanged for the new portfolio.

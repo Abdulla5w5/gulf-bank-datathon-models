@@ -94,3 +94,15 @@ is fraud 33% of the time (0.27% otherwise). We tested three past-only card-testi
 
 Mixed on both, so not adopted: the current model already captures card-testing follow-ups through its novelty and speed
 features (its scenario scores are higher than its original ones). The fraud model is unchanged for the new portfolio.
+
+## Credit v3 candidates (14:59): none adopted
+Checks: full May and Nov 2025 windows, and the new-portfolio-like subgroup (Mass, salary < 1,000 KWD) in each.
+
+| Variant | May full | May like-new | Nov full | Nov like-new |
+|---|---|---|---|---|
+| **Current (cash-flow + hazard)** | 0.6423 | 0.6405 | **0.6309** | 0.6463 |
+| Bagged (5 customer bootstraps) + hazard | 0.6411 | 0.6394 | 0.6280 | 0.6440 |
+| Cash-flow + hazard + LightGBM, equal thirds | 0.6454 | 0.6464 | 0.6286 | 0.6463 |
+| Bagged + hazard + LightGBM | 0.6463 | 0.6433 | 0.6277 | 0.6441 |
+
+The LightGBM three-way blend helps May but loses the kit's official November check, so the submitted model stays.

@@ -59,3 +59,31 @@ Wins all four checks; largest gains on customers never seen, which is what the 1
 Merged into `real_data_pipeline/handover/train.py` together with the fraud fixes (per-card running sums, log(amount)
 weights); the root-level `handover/` upload lacks those fixes, so use `real_data_pipeline/handover/`.
 All three `check_handover.py` tests pass.
+
+## Credit: monotone constraints (rejected)
+`experiments/credit_monotone.py`. Pre-set directions (risk up with lateness/utilisation, down with repayment) on both halves of the blend.
+
+| Check | Current | Monotone |
+|---|---|---|
+| May 2025, all accounts | **0.6423** | 0.6421 |
+| May 2025, unseen customers | **0.6328** | 0.6288 |
+| Nov 2025, all accounts | **0.6309** | 0.6282 |
+| Nov 2025, unseen customers | **0.7148** | 0.7064 |
+
+Wins 0/4; Nov difference 95% interval [-0.0211, +0.0064]. Rejected.
+
+## Credit: fallback model when customer_months.csv is missing (adopted)
+`experiments/credit_nocm.py`. Without the banking file the current blend sees blank banking features it never trained on:
+Nov 2025 drops to 0.42 and the mean prediction is ~30% low. The fallback is the same blend trained with the banking data
+treated as absent. Scored with customer_months missing at prediction time:
+
+| Check | Current (blank banking) | Fallback |
+|---|---|---|
+| May 2025, all accounts | 0.4284 | **0.4827** |
+| May 2025, unseen customers | 0.4469 | **0.5075** |
+| Nov 2025, all accounts | 0.4249 | **0.4775** |
+| Nov 2025, unseen customers | 0.4848 | **0.5476** |
+
+Wins 4/4; Nov difference 95% interval [+0.0274, +0.0601]; loss error 0.380 -> 0.145, mean p 0.0314 vs rate 0.0310.
+Trained with `python handover/train.py data --task credit_nocm` (writes only models/credit_nocm.joblib). predict.py uses it
+only when customer_months.csv is missing or empty; main-data credit output is byte-identical; all three check_handover tests pass.

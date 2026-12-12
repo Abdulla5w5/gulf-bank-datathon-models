@@ -38,7 +38,11 @@ def main(data, out, credit_only=False):
     test = ids.merge(f, on="account_id", how="left", validate="one_to_one", indicator=True, sort=False)
     if not test.account_id.equals(ids.account_id) or not test["_merge"].eq("both").all():
         raise ValueError("Credit predictions must match every requested account in order")
-    p = np.clip(predict(credit, test), 1e-6, 1 - 1e-6)
+    p = predict(credit, test)
+    if "overdue" in credit:
+        from roll import blend_overdue
+        p = blend_overdue(credit["overdue"], cd, last, test, p)
+    p = np.clip(p, 1e-6, 1 - 1e-6)
     if not np.isfinite(p).all():
         raise ValueError("Credit probabilities must be finite")
     pd.DataFrame({"account_id": test.account_id, "p_default": np.round(p, 8)}).to_csv(out / "credit_submission.csv", index=False)

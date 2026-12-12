@@ -1,5 +1,27 @@
 # Improvement tests (official scorer, two time windows)
 
+## Overdue account specialist
+
+For accounts 1–89 days past due, average the cash-flow, monthly hazard and overdue specialist probabilities equally. The specialist learns only from overdue snapshots with complete follow-up. It uses four months of transitions between delinquency stages, linked-account payment shortfalls, zero-payment runs and changes in income and reserves. Current accounts use the two-model blend.
+
+| Credit model | May all | May unseen | Nov all | Nov unseen |
+|---|---:|---:|---:|---:|
+| Team blend | 0.64231 | 0.63280 | 0.63089 | 0.71484 |
+| Payment-state model blended for all accounts | 0.64573 | 0.62516 | 0.62928 | 0.70980 |
+| Overdue specialist blend | 0.64536 | 0.64128 | 0.63273 | 0.71765 |
+| Specialist with additional linked-card activity | 0.64539 | 0.63909 | 0.63281 | 0.71704 |
+
+The credit-stress branch uses the simpler overdue specialist. It gained on all four checks and both unseen scores exceeded the extra card variant. The paired 300-resample customer bootstrap interval for the November full score change was −0.00250 to +0.00626. The estimates are exploratory because these validation windows have been reused. Among Mass customers earning under 1,000 KWD, May moved from 0.64052 to 0.64194 and November from 0.64625 to 0.64623. The highest-risk 5% captured 564 of 783 May defaults and 517 of 715 November defaults with either model.
+
+Run the following from real_data_pipeline. The handover requires roll.py alongside predict.py and train.py. The saved model contains the team classifiers plus the overdue specialist fitted through November 2025. The original team estimators were saved using scikit-learn 1.10.0 and loaded locally with 1.9.1. Recheck replay in the target environment.
+
+```sh
+python experiments/credit_stress.py DATA SCORER
+python experiments/roll_check.py DATA SCORER
+python experiments/credit_card_scope.py DATA SCORER
+python score_portfolio.py DATA --out work/overdue --scorer SCORER
+```
+
 ## Credit stress and intermediate outcomes
 
 The baseline is the equal blend of the cash-flow and first-default models on main at 6389df5. Each unseen check excludes all accounts of the reserved customers during fitting.

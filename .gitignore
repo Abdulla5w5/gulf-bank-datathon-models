@@ -3,3 +3,8 @@ __pycache__/
 .venv/
 outputs/
 .DS_Store
+
+/data/
+/organizer-kit/
+/work/
+

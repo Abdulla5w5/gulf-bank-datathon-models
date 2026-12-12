@@ -30,3 +30,16 @@ Fraud windows: check Dec 2025–Feb 2026 and Mar–May 2026, training only on pa
 `features._prior` summed each card's history as differences of one global running sum, so removing other cards' later
 payments changed rounding: the organizers' "later transactions" check failed on 2 of 333,839 scores. Running sums now
 restart for every card; all three `check_handover.py` tests pass (replay, later transactions, reaction).
+
+## Credit: four new feature groups (none kept)
+| Group added to the cash-flow model | May 2025 | Nov 2025 |
+|---|---|---|
+| Current (cash-flow) | **0.6422** | **0.6290** |
+| Roll behaviour: slips, cures, arrears vs due | 0.6443 | 0.6218 |
+| Credit hunger: customer's new accounts, total limit, balance growth | 0.6433 | 0.6232 |
+| Liquidity: deposits vs all dues, salary regularity, months since salary, cash spikes | 0.6398 | 0.6252 |
+| Sibling distress: other accounts at 90+ or rising | 0.6433 | 0.6242 |
+| All four | 0.6371 | 0.6219 |
+
+Ranking skill stays at 0.649–0.652 with every variant; the score moves mostly through the calibration penalty (0.118–0.150),
+which shifts with any change. Conclusion: the credit model is on a plateau for this data; further gains here would be noise.

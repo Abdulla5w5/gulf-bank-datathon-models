@@ -7,6 +7,8 @@ Idea (fixed in advance, nothing tuned on a check window):
   3. Fit a calibrator mapping out-of-fold p to the 6-month default, weighted by exposure (the penalty is on p x balance):
        isotonic  - monotone step function (sklearn IsotonicRegression, out_of_bounds="clip")
        platt     - logistic regression on logit(p)
+       centered  - isotonic, then linear interpolation through the midpoint of each flat step (strictly increasing, so the
+                   ranking and therefore the AP skill stay exactly as they are; the scorer treats tied p as one block)
   4. Apply it to the full blend's predictions at the check snapshot.
 Keep a variant only if it beats the current blend on all four checks (May / Nov 2025, all accounts / unseen customers).
 
@@ -62,7 +64,20 @@ def calibrators(cd, snaps, cutoff, train_keep):
     w = tr.exposure_kwd.fillna(0).clip(lower=0).to_numpy(float) + 1.0     # +1 KWD so zero-balance rows still count
     iso = IsotonicRegression(y_min=1e-6, y_max=1 - 1e-6, out_of_bounds="clip").fit(oof, y, sample_weight=w)
     platt = LogisticRegression(C=1e6).fit(logit(oof), y, sample_weight=w / w.mean())
-    return {"isotonic": lambda p: np.clip(iso.predict(p), 1e-6, 1 - 1e-6),
+    xs = np.array([oof[(iso.predict(oof) == level)].mean() for level in np.unique(iso.predict(oof))])
+    ys = np.unique(iso.predict(oof))
+
+
+    def centered(p):
+        p = np.asarray(p, float)
+        q = np.interp(p, xs, ys)
+        lo, hi = p < xs[0], p > xs[-1]
+        q[lo] = ys[0] * p[lo] / xs[0]
+        q[hi] = ys[-1] + (p[hi] - xs[-1]) * (1 - ys[-1]) / max(1e-12, 1 - xs[-1])
+        return np.clip(q, 1e-6, 1 - 1e-6)
+
+    return {"centered": centered,
+            "isotonic": lambda p: np.clip(iso.predict(p), 1e-6, 1 - 1e-6),
             "platt": lambda p: platt.predict_proba(logit(p))[:, 1]}
 
 
@@ -95,7 +110,7 @@ def main():
         n = r[keys[2]]
         print(f"{name:9s} {line} {n['ap_skill']:.4f} / {n['lce']:.3f} / {n['mean_p']:.4f} vs {n['rate']:.4f}")
     va = M.rows(cd, ["2025-11-30"], everyone)
-    for name in ("isotonic", "platt"):
+    for name in ("isotonic", "platt", "centered"):
         wins = sum(res[name][k]["score"] > res["current"][k]["score"] for k in keys)
         lo, hi = M.paired_interval(nov[name], nov["current"], va)
         print(f"\n{name} wins {wins}/4 checks; Nov 2025 all-accounts difference 95% interval [{lo:+.4f}, {hi:+.4f}]")

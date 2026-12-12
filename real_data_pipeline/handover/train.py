@@ -45,11 +45,14 @@ def make_model(task, backend):
                                           l2_regularization=2.0, early_stopping=False, random_state=42)
 
 
-def fit(task, rows, label, cats, backend):
+def fit(task, rows, label, cats, backend, *, settings=None):
     cols = model_columns(rows, task)
     levels = {c: sorted(rows[c].astype(str).unique()) for c in cats}
     X = to_matrix(rows, cols, cats, levels)
-    model = make_model(task, backend).fit(X, rows[label].astype(int))
+    model = make_model(task, backend)
+    if settings:
+        model.set_params(**settings)
+    model.fit(X, rows[label].astype(int))
     return {"model": model, "cols": cols, "cats": cats, "levels": levels, "backend": backend}
 
 

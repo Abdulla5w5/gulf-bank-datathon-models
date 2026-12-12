@@ -1,0 +1,681 @@
+{
+  "development": {
+    "training_through": "2024-11-30",
+    "cutoff": "2025-05-31",
+    "accounts": 18664,
+    "defaults": 618,
+    "scores": {
+      "previous": {
+        "score": 0.6352008231263173,
+        "ap": 0.6623064768700158,
+        "lce": 0.07960690059750004,
+        "loss_ratio": 0.9878051548596353,
+        "mass_cards_scenario": 0.6238693188130727,
+        "premium_scenario": 0.6424525241688879
+      },
+      "cashflow": {
+        "score": 0.6383112009922269,
+        "ap": 0.6691576819052418,
+        "lce": 0.09889375382051373,
+        "loss_ratio": 0.9864571371928167,
+        "mass_cards_scenario": 0.628867212192415,
+        "premium_scenario": 0.6511882254445163
+      },
+      "blend": {
+        "score": 0.6391536804775124,
+        "ap": 0.6707751804537138,
+        "lce": 0.1028400735442063,
+        "loss_ratio": 0.9871311460262261,
+        "mass_cards_scenario": 0.6333052949324649,
+        "premium_scenario": 0.6414568854843761
+      }
+    },
+    "loss_slices": {
+      "top_balance_quartile": {
+        "accounts": 4666,
+        "actual": 2371777.808,
+        "predicted": {
+          "previous": 2361507.002831667,
+          "cashflow": 2360753.246869231,
+          "blend": 2361130.124850449
+        }
+      },
+      "product/credit_card": {
+        "accounts": 10188,
+        "actual": 208324.92799999996,
+        "predicted": {
+          "previous": 190204.75839179495,
+          "cashflow": 188357.6675157945,
+          "blend": 189281.21295379466
+        }
+      },
+      "product/installment_loan": {
+        "accounts": 3242,
+        "actual": 1640627.5999999999,
+        "predicted": {
+          "previous": 1665323.1654707917,
+          "cashflow": 1663701.1673059878,
+          "blend": 1664512.1663883897
+        }
+      },
+      "product/consumer_loan": {
+        "accounts": 5234,
+        "actual": 969673.423,
+        "predicted": {
+          "previous": 928725.3201563547,
+          "cashflow": 928394.8516190586,
+          "blend": 928560.0858877065
+        }
+      },
+      "segment/Preferred": {
+        "accounts": 3481,
+        "actual": 798722.7459999999,
+        "predicted": {
+          "previous": 786386.5665414983,
+          "cashflow": 786985.9338348532,
+          "blend": 786686.2501881758
+        }
+      },
+      "segment/Priority": {
+        "accounts": 187,
+        "actual": 32900.0,
+        "predicted": {
+          "previous": 45431.083387030914,
+          "cashflow": 49420.477869999966,
+          "blend": 47425.78062851546
+        }
+      },
+      "segment/Mass": {
+        "accounts": 14996,
+        "actual": 1987003.205,
+        "predicted": {
+          "previous": 1952435.5940904126,
+          "cashflow": 1944047.2747359874,
+          "blend": 1948241.4344131998
+        }
+      }
+    }
+  },
+  "official_window": {
+    "training_through": "2025-05-31",
+    "cutoff": "2025-11-30",
+    "accounts": 23094,
+    "defaults": 715,
+    "scores": {
+      "previous": {
+        "score": 0.6248441928087749,
+        "ap": 0.6550215341799199,
+        "lce": 0.09914819071459934,
+        "loss_ratio": 0.9197334554097157,
+        "mass_cards_scenario": 0.6130808087290103,
+        "premium_scenario": 0.623351440135716
+      },
+      "cashflow": {
+        "score": 0.6290215633514403,
+        "ap": 0.6627829094935483,
+        "lce": 0.11752086186205694,
+        "loss_ratio": 0.9225720506392308,
+        "mass_cards_scenario": 0.620795182133928,
+        "premium_scenario": 0.6312982728924412
+      },
+      "blend": {
+        "score": 0.6261936653668341,
+        "ap": 0.6629407344939565,
+        "lce": 0.13277769658151872,
+        "loss_ratio": 0.9211527530244733,
+        "mass_cards_scenario": 0.6189859253646827,
+        "premium_scenario": 0.632323986792607
+      }
+    },
+    "loss_slices": {
+      "top_balance_quartile": {
+        "accounts": 5774,
+        "actual": 2806511.251,
+        "predicted": {
+          "previous": 2583676.236141167,
+          "cashflow": 2596344.9236169043,
+          "blend": 2590010.5798790352
+        }
+      },
+      "product/credit_card": {
+        "accounts": 13354,
+        "actual": 270797.10199999996,
+        "predicted": {
+          "previous": 240906.26474506356,
+          "cashflow": 240650.16458785796,
+          "blend": 240778.21466646073
+        }
+      },
+      "product/consumer_loan": {
+        "accounts": 5716,
+        "actual": 1242515.172,
+        "predicted": {
+          "previous": 1181774.92733322,
+          "cashflow": 1168692.5216655396,
+          "blend": 1175233.7244993798
+        }
+      },
+      "product/installment_loan": {
+        "accounts": 4024,
+        "actual": 1796292.9100000001,
+        "predicted": {
+          "previous": 1621273.419843944,
+          "cashflow": 1644006.5551557112,
+          "blend": 1632639.9874998278
+        }
+      },
+      "segment/Mass": {
+        "accounts": 18520,
+        "actual": 2469652.1810000003,
+        "predicted": {
+          "previous": 2192861.548829248,
+          "cashflow": 2188993.164203265,
+          "blend": 2190927.3565162574
+        }
+      },
+      "segment/Preferred": {
+        "accounts": 4340,
+        "actual": 765539.267,
+        "predicted": {
+          "previous": 814473.589454425,
+          "cashflow": 823656.2245755852,
+          "blend": 819064.9070150052
+        }
+      },
+      "segment/Priority": {
+        "accounts": 234,
+        "actual": 74413.736,
+        "predicted": {
+          "previous": 36619.473638554315,
+          "cashflow": 40699.85263025815,
+          "blend": 38659.66313440624
+        }
+      }
+    }
+  },
+  "unseen_0": {
+    "training_through": "2025-05-31",
+    "cutoff": "2025-11-30",
+    "accounts": 4632,
+    "defaults": 155,
+    "scores": {
+      "previous": {
+        "score": 0.7080029148309135,
+        "ap": 0.7491798615132554,
+        "lce": 0.14626771612570139,
+        "loss_ratio": 0.9641926581111974,
+        "mass_cards_scenario": 0.6750742504617273,
+        "premium_scenario": 0.7363799227685602
+      },
+      "cashflow": {
+        "score": 0.6983584629920275,
+        "ap": 0.7419576290742801,
+        "lce": 0.15763642978582537,
+        "loss_ratio": 0.9598845049015879,
+        "mass_cards_scenario": 0.6647312823528659,
+        "premium_scenario": 0.7355550877223904
+      },
+      "blend": {
+        "score": 0.7058079724853003,
+        "ap": 0.7477144510981922,
+        "lce": 0.14962967594102683,
+        "loss_ratio": 0.9620385815063927,
+        "mass_cards_scenario": 0.6726617528504794,
+        "premium_scenario": 0.7350456486893493
+      }
+    },
+    "loss_slices": {
+      "top_balance_quartile": {
+        "accounts": 1158,
+        "actual": 608567.611,
+        "predicted": {
+          "previous": 598974.2929653067,
+          "cashflow": 598267.7771855195,
+          "blend": 598621.0350754131
+        }
+      },
+      "product/credit_card": {
+        "accounts": 2673,
+        "actual": 66843.65900000001,
+        "predicted": {
+          "previous": 62854.10441005803,
+          "cashflow": 62752.13527055828,
+          "blend": 62803.11984030814
+        }
+      },
+      "product/consumer_loan": {
+        "accounts": 1170,
+        "actual": 372825.54500000004,
+        "predicted": {
+          "previous": 344332.6460597372,
+          "cashflow": 337853.6329748766,
+          "blend": 341093.13951730693
+        }
+      },
+      "product/installment_loan": {
+        "accounts": 789,
+        "actual": 295068.817,
+        "predicted": {
+          "previous": 301242.2550135556,
+          "cashflow": 304657.8732745227,
+          "blend": 302950.064144039
+        }
+      },
+      "segment/Preferred": {
+        "accounts": 865,
+        "actual": 174499.11299999998,
+        "predicted": {
+          "previous": 264566.8562098277,
+          "cashflow": 262659.3001769917,
+          "blend": 263613.0781934097
+        }
+      },
+      "segment/Mass": {
+        "accounts": 3720,
+        "actual": 557247.033,
+        "predicted": {
+          "previous": 438162.09100147954,
+          "cashflow": 433944.79129130516,
+          "blend": 436053.4411463923
+        }
+      },
+      "segment/Priority": {
+        "accounts": 47,
+        "actual": 2991.875,
+        "predicted": {
+          "previous": 5700.058272043493,
+          "cashflow": 8659.550051660632,
+          "blend": 7179.804161852064
+        }
+      }
+    }
+  },
+  "unseen_1": {
+    "training_through": "2025-05-31",
+    "cutoff": "2025-11-30",
+    "accounts": 4774,
+    "defaults": 162,
+    "scores": {
+      "previous": {
+        "score": 0.5644588982645634,
+        "ap": 0.6396420212625702,
+        "lce": 0.3324128323960006,
+        "loss_ratio": 0.9561924867993675,
+        "mass_cards_scenario": 0.5671476883400205,
+        "premium_scenario": 0.5771977002073798
+      },
+      "cashflow": {
+        "score": 0.6064074459549305,
+        "ap": 0.662060724940144,
+        "lce": 0.22446198713318674,
+        "loss_ratio": 0.9559973223261,
+        "mass_cards_scenario": 0.6036475542330736,
+        "premium_scenario": 0.6226317339472035
+      },
+      "blend": {
+        "score": 0.5747095900984017,
+        "ap": 0.6549300322522364,
+        "lce": 0.35313536770984294,
+        "loss_ratio": 0.9560949045627337,
+        "mass_cards_scenario": 0.5744952630868111,
+        "premium_scenario": 0.6039771021514465
+      }
+    },
+    "loss_slices": {
+      "top_balance_quartile": {
+        "accounts": 1194,
+        "actual": 600545.912,
+        "predicted": {
+          "previous": 594649.1449252553,
+          "cashflow": 594409.5317515089,
+          "blend": 594529.3383383823
+        }
+      },
+      "product/credit_card": {
+        "accounts": 2724,
+        "actual": 52200.391,
+        "predicted": {
+          "previous": 45648.56929834557,
+          "cashflow": 45709.28485642505,
+          "blend": 45678.92707738531
+        }
+      },
+      "product/installment_loan": {
+        "accounts": 881,
+        "actual": 392197.393,
+        "predicted": {
+          "previous": 385542.91648104467,
+          "cashflow": 396269.6447051692,
+          "blend": 390906.28059310693
+        }
+      },
+      "product/consumer_loan": {
+        "accounts": 1169,
+        "actual": 284984.917,
+        "predicted": {
+          "previous": 266238.7729182393,
+          "cashflow": 255308.9795453842,
+          "blend": 260773.8762318117
+        }
+      },
+      "segment/Mass": {
+        "accounts": 3781,
+        "actual": 601081.294,
+        "predicted": {
+          "previous": 517129.03065198706,
+          "cashflow": 516386.69889524346,
+          "blend": 516757.8647736152
+        }
+      },
+      "segment/Priority": {
+        "accounts": 58,
+        "actual": 0.0,
+        "predicted": {
+          "previous": 4649.660386036209,
+          "cashflow": 6180.551319957507,
+          "blend": 5415.105852996859
+        }
+      },
+      "segment/Preferred": {
+        "accounts": 935,
+        "actual": 128301.40699999999,
+        "predicted": {
+          "previous": 175651.5676596062,
+          "cashflow": 174720.65889177742,
+          "blend": 175186.11327569184
+        }
+      }
+    }
+  },
+  "unseen_2": {
+    "training_through": "2025-05-31",
+    "cutoff": "2025-11-30",
+    "accounts": 4578,
+    "defaults": 134,
+    "scores": {
+      "previous": {
+        "score": 0.5628711336328072,
+        "ap": 0.634966052952469,
+        "lce": 0.32634637653704135,
+        "loss_ratio": 0.8383282015396364,
+        "mass_cards_scenario": 0.5691461983539804,
+        "premium_scenario": 0.5444433311810067
+      },
+      "cashflow": {
+        "score": 0.5843554488634976,
+        "ap": 0.642179837316625,
+        "lce": 0.24831454314968193,
+        "loss_ratio": 0.8386103226360982,
+        "mass_cards_scenario": 0.5909939981776501,
+        "premium_scenario": 0.5564545259796321
+      },
+      "blend": {
+        "score": 0.5727729390390363,
+        "ap": 0.6448858056401043,
+        "lce": 0.3227542782802107,
+        "loss_ratio": 0.8384692620878673,
+        "mass_cards_scenario": 0.5752709838691248,
+        "premium_scenario": 0.5494089459685484
+      }
+    },
+    "loss_slices": {
+      "top_balance_quartile": {
+        "accounts": 1145,
+        "actual": 520766.271,
+        "predicted": {
+          "previous": 425951.93139746087,
+          "cashflow": 427257.47031421104,
+          "blend": 426604.7008558361
+        }
+      },
+      "product/credit_card": {
+        "accounts": 2635,
+        "actual": 51517.444,
+        "predicted": {
+          "previous": 43926.453286481505,
+          "cashflow": 43481.855130955046,
+          "blend": 43704.154208718275
+        }
+      },
+      "product/installment_loan": {
+        "accounts": 801,
+        "actual": 371064.078,
+        "predicted": {
+          "previous": 270967.5052479315,
+          "cashflow": 272155.56275336246,
+          "blend": 271561.534000647
+        }
+      },
+      "product/consumer_loan": {
+        "accounts": 1142,
+        "actual": 191822.03100000002,
+        "predicted": {
+          "previous": 200177.86707163963,
+          "cashflow": 199607.74392577758,
+          "blend": 199892.80549870856
+        }
+      },
+      "segment/Preferred": {
+        "accounts": 859,
+        "actual": 177377.585,
+        "predicted": {
+          "previous": 103452.12409332198,
+          "cashflow": 101045.67400538882,
+          "blend": 102248.89904935537
+        }
+      },
+      "segment/Mass": {
+        "accounts": 3680,
+        "actual": 437025.968,
+        "predicted": {
+          "previous": 409542.2380902142,
+          "cashflow": 412973.42391523765,
+          "blend": 411257.8310027259
+        }
+      },
+      "segment/Priority": {
+        "accounts": 39,
+        "actual": 0.0,
+        "predicted": {
+          "previous": 2077.46342251643,
+          "cashflow": 1226.0638894685637,
+          "blend": 1651.7636559924968
+        }
+      }
+    }
+  },
+  "unseen_3": {
+    "training_through": "2025-05-31",
+    "cutoff": "2025-11-30",
+    "accounts": 4586,
+    "defaults": 131,
+    "scores": {
+      "previous": {
+        "score": 0.5581529517968465,
+        "ap": 0.597244690462538,
+        "lce": 0.155156465864738,
+        "loss_ratio": 0.9612340766190288,
+        "mass_cards_scenario": 0.570846170055265,
+        "premium_scenario": 0.5040162127809471
+      },
+      "cashflow": {
+        "score": 0.5706359423082944,
+        "ap": 0.609162624680705,
+        "lce": 0.1507746542805344,
+        "loss_ratio": 0.9653522855250686,
+        "mass_cards_scenario": 0.5887808808504293,
+        "premium_scenario": 0.5335315818738663
+      },
+      "blend": {
+        "score": 0.571034073160813,
+        "ap": 0.606649173522294,
+        "lce": 0.13470709301867556,
+        "loss_ratio": 0.9632931810720489,
+        "mass_cards_scenario": 0.5877300585814713,
+        "premium_scenario": 0.5265428070927252
+      }
+    },
+    "loss_slices": {
+      "top_balance_quartile": {
+        "accounts": 1147,
+        "actual": 546337.136,
+        "predicted": {
+          "previous": 516233.01062723075,
+          "cashflow": 521272.6190644559,
+          "blend": 518752.8148458433
+        }
+      },
+      "product/credit_card": {
+        "accounts": 2686,
+        "actual": 51355.585999999996,
+        "predicted": {
+          "previous": 47697.81419483914,
+          "cashflow": 46816.76127376246,
+          "blend": 47257.2877343008
+        }
+      },
+      "product/consumer_loan": {
+        "accounts": 1110,
+        "actual": 226013.388,
+        "predicted": {
+          "previous": 196860.27808506257,
+          "cashflow": 194444.91990339034,
+          "blend": 195652.59899422646
+        }
+      },
+      "product/installment_loan": {
+        "accounts": 790,
+        "actual": 346972.5,
+        "predicted": {
+          "previous": 355580.2079754518,
+          "cashflow": 361447.78769683745,
+          "blend": 358513.99783614464
+        }
+      },
+      "segment/Mass": {
+        "accounts": 3717,
+        "actual": 432158.565,
+        "predicted": {
+          "previous": 420975.25785382674,
+          "cashflow": 420598.83150622534,
+          "blend": 420787.0446800261
+        }
+      },
+      "segment/Preferred": {
+        "accounts": 826,
+        "actual": 192182.90899999999,
+        "predicted": {
+          "previous": 163208.56907374682,
+          "cashflow": 166601.7547969635,
+          "blend": 164905.16193535514
+        }
+      },
+      "segment/Priority": {
+        "accounts": 43,
+        "actual": 0.0,
+        "predicted": {
+          "previous": 15954.473327780011,
+          "cashflow": 15508.88257080134,
+          "blend": 15731.677949290677
+        }
+      }
+    }
+  },
+  "unseen_4": {
+    "training_through": "2025-05-31",
+    "cutoff": "2025-11-30",
+    "accounts": 4524,
+    "defaults": 133,
+    "scores": {
+      "previous": {
+        "score": 0.5833324594117552,
+        "ap": 0.6387792743898753,
+        "lce": 0.23629081330157964,
+        "loss_ratio": 0.8970696551023024,
+        "mass_cards_scenario": 0.5669516592462317,
+        "premium_scenario": 0.5913267809424325
+      },
+      "cashflow": {
+        "score": 0.595564890889323,
+        "ap": 0.6623473163318363,
+        "lce": 0.28908370461624133,
+        "loss_ratio": 0.8841866000982777,
+        "mass_cards_scenario": 0.5847358172284833,
+        "premium_scenario": 0.5911840394006901
+      },
+      "blend": {
+        "score": 0.5921489034865889,
+        "ap": 0.6546964418674246,
+        "lce": 0.26951014766947623,
+        "loss_ratio": 0.8906281276002901,
+        "mass_cards_scenario": 0.5799612603898834,
+        "premium_scenario": 0.5985673802368879
+      }
+    },
+    "loss_slices": {
+      "top_balance_quartile": {
+        "accounts": 1131,
+        "actual": 525260.807,
+        "predicted": {
+          "previous": 458996.25481207727,
+          "cashflow": 452395.05440548,
+          "blend": 455695.65460877866
+        }
+      },
+      "product/credit_card": {
+        "accounts": 2636,
+        "actual": 48880.022,
+        "predicted": {
+          "previous": 41979.48009187706,
+          "cashflow": 42068.94265786809,
+          "blend": 42024.211374872575
+        }
+      },
+      "product/installment_loan": {
+        "accounts": 763,
+        "actual": 390990.12200000003,
+        "predicted": {
+          "previous": 323648.86532548425,
+          "cashflow": 314790.7286653819,
+          "blend": 319219.7969954331
+        }
+      },
+      "product/consumer_loan": {
+        "accounts": 1125,
+        "actual": 166869.29100000003,
+        "predicted": {
+          "previous": 178659.19027505448,
+          "cashflow": 179611.20685494994,
+          "blend": 179135.19856500224
+        }
+      },
+      "segment/Mass": {
+        "accounts": 3622,
+        "actual": 442139.321,
+        "predicted": {
+          "previous": 414355.9488420064,
+          "cashflow": 402521.81325964,
+          "blend": 408438.8810508233
+        }
+      },
+      "segment/Preferred": {
+        "accounts": 855,
+        "actual": 93178.25300000001,
+        "predicted": {
+          "previous": 123137.29389925476,
+          "cashflow": 123937.99651109552,
+          "blend": 123537.6452051751
+        }
+      },
+      "segment/Priority": {
+        "accounts": 47,
+        "actual": 71421.861,
+        "predicted": {
+          "previous": 6794.292951154687,
+          "cashflow": 10011.068407464209,
+          "blend": 8402.680679309447
+        }
+      }
+    }
+  }
+}

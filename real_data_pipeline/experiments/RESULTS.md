@@ -122,3 +122,16 @@ noise. Calibration is exhausted as a lever.
 | Relative | **0.6422** | **0.6319** | 0.6310 | 0.7134 |
 
 2/4; Nov interval [-0.0061, +0.0092]. Rejected. Final credit model: the 50/50 blend plus the customer_months fallback.
+
+## Credit: new model families and a near-miss label, Nov 2025 screen (all failed)
+Screened on the two Nov 2025 checks first (an idea must win both before the full four).
+
+| Variant | Nov all | Nov unseen | Nov skill / lce |
+|---|---|---|---|
+| Current 50/50 blend | **0.6313** | **0.7162** | 0.6533 / 0.112 |
+| + ExtraTrees, equal thirds (ExtraTrees alone 0.5953) | 0.6301 | 0.7130 | 0.6492 / 0.098 |
+| + 60+ DPD near-miss classifier (`credit_aux.py`) | 0.6294 | 0.7104 | 0.6527 / 0.119 |
+| + logistic regression, equal thirds (`credit_logreg.py`; alone 0.5258) | 0.6086 | 0.6820 | 0.6380 / 0.154 |
+
+76% of accounts reaching 60+ go on to 90+, so the near-miss label adds little new signal. Weaker model families dilute
+the ranking. Final credit model: the 50/50 blend plus the customer_months fallback.

@@ -1,6 +1,6 @@
 # Gulf Bank Datathon 2026: real-data pipeline (team working repo)
 
-The competition data and the organizers' kit (`tools/`, `baseline/`) are **not** in this repo. `handover/models/` holds the trained models (scikit-learn 1.10, Python 3.13) that produced the scores below; `train.py` rebuilds them in about a minute.
+The organizers distribute the competition data and kit separately. The current credit artifact was built with Python 3.14 and scikit-learn 1.9.1. The original fraud artifact was built with Python 3.13 and scikit-learn 1.10. To rebuild the credit artifact for the kit environment, run `python handover/train.py data --task credit --backend sklearn`. See the [credit experiment and external benchmark](credit_review.md).
 
 ## Set up
 Copy `handover/` into your kit folder so it sits next to `data/` and `tools/` (in the workspace: `~/gulfbank_ds_kit/handover`).
@@ -18,13 +18,13 @@ python tools/check_handover.py --against work/credit_submission.csv work/fraud_s
 - `handover/train.py`: training and the honest validation (credit: train ≤ 2025-05-31, check 2025-11-30; fraud: train before 2026-03-01, check Mar–May 2026).
 - `handover/predict.py`: the command the organizers run; loads saved models, never trains.
 
-## Baseline to beat (local, official scorer)
+## Handover baselines (local, official scorer)
 | Task | Score | Simple rule |
 |---|---|---|
 | Credit | 0.611 (skill 0.630, loss error 0.100) | 0.306 (days past due only) |
 | Fraud | 0.891 (545 of 943 frauds in 1,341 reviews) | 0.232 (biggest payments first) |
 
-All three handover checks pass (replay, later transactions, reaction).
+The original handover reported passing replay, later-transaction and reaction checks.
 
 ## Rules for changes
 - Every fraud feature may use only earlier payments; run `check_handover.py` after any change.

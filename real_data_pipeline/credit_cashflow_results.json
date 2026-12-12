@@ -1,0 +1,226 @@
+{
+  "development": {
+    "training_through": "2024-11-30",
+    "cutoff": "2025-05-31",
+    "accounts": 18664,
+    "defaults": 618,
+    "scores": {
+      "cashflow": {
+        "score": 0.6383112009922269,
+        "ap": 0.6691576819052418,
+        "lce": 0.09889375382051373,
+        "loss_ratio": 0.9864571371928167,
+        "mass_cards_scenario": 0.628867212192415,
+        "premium_scenario": 0.6511882254445163
+      },
+      "pressure": {
+        "score": 0.65089443293974,
+        "ap": 0.6788686546084386,
+        "lce": 0.0847309848730081,
+        "loss_ratio": 1.0147063410651709,
+        "mass_cards_scenario": 0.6439067209388525,
+        "premium_scenario": 0.6546801066116138
+      },
+      "average": {
+        "score": 0.6462527983605952,
+        "ap": 0.6796231047437403,
+        "lce": 0.11166124095528354,
+        "loss_ratio": 1.000581739128994,
+        "mass_cards_scenario": 0.6376841034321227,
+        "premium_scenario": 0.654077115874722
+      }
+    }
+  },
+  "official_window": {
+    "training_through": "2025-05-31",
+    "cutoff": "2025-11-30",
+    "accounts": 23094,
+    "defaults": 715,
+    "scores": {
+      "cashflow": {
+        "score": 0.6290215633514403,
+        "ap": 0.6627829094935483,
+        "lce": 0.11752086186205694,
+        "loss_ratio": 0.9225720506392308,
+        "mass_cards_scenario": 0.620795182133928,
+        "premium_scenario": 0.6312982728924412
+      },
+      "pressure": {
+        "score": 0.6221810948003085,
+        "ap": 0.6570878970376931,
+        "lce": 0.12356040479860764,
+        "loss_ratio": 0.9454624458038123,
+        "mass_cards_scenario": 0.6156559934803137,
+        "premium_scenario": 0.6178807305181899
+      },
+      "average": {
+        "score": 0.6280155538564214,
+        "ap": 0.6639412778588641,
+        "lce": 0.12853958188230852,
+        "loss_ratio": 0.9340172482215215,
+        "mass_cards_scenario": 0.619831500852596,
+        "premium_scenario": 0.6286638322847032
+      }
+    }
+  },
+  "unseen_0": {
+    "training_through": "2025-05-31",
+    "cutoff": "2025-11-30",
+    "accounts": 4632,
+    "defaults": 155,
+    "scores": {
+      "cashflow": {
+        "score": 0.6983584629920275,
+        "ap": 0.7419576290742801,
+        "lce": 0.15763642978582537,
+        "loss_ratio": 0.9598845049015879,
+        "mass_cards_scenario": 0.6647312823528659,
+        "premium_scenario": 0.7355550877223904
+      },
+      "pressure": {
+        "score": 0.7028747280280964,
+        "ap": 0.7375077259194573,
+        "lce": 0.11689754384757099,
+        "loss_ratio": 0.9791782417140937,
+        "mass_cards_scenario": 0.6585763705118666,
+        "premium_scenario": 0.7255677350573894
+      },
+      "average": {
+        "score": 0.7075510054586088,
+        "ap": 0.7433008418795984,
+        "lce": 0.12192291540745781,
+        "loss_ratio": 0.9695313733078409,
+        "mass_cards_scenario": 0.6747789585011214,
+        "premium_scenario": 0.7328516573181324
+      }
+    }
+  },
+  "unseen_1": {
+    "training_through": "2025-05-31",
+    "cutoff": "2025-11-30",
+    "accounts": 4774,
+    "defaults": 162,
+    "scores": {
+      "cashflow": {
+        "score": 0.6064074459549305,
+        "ap": 0.662060724940144,
+        "lce": 0.22446198713318674,
+        "loss_ratio": 0.9559973223261,
+        "mass_cards_scenario": 0.6036475542330736,
+        "premium_scenario": 0.6226317339472035
+      },
+      "pressure": {
+        "score": 0.5618042785439078,
+        "ap": 0.6435820408617997,
+        "lce": 0.3658290644298857,
+        "loss_ratio": 1.0050023877468268,
+        "mass_cards_scenario": 0.5617983774638092,
+        "premium_scenario": 0.5664849031326632
+      },
+      "average": {
+        "score": 0.5799372725474811,
+        "ap": 0.6565045588661126,
+        "lce": 0.3336325402901961,
+        "loss_ratio": 0.9804998550364634,
+        "mass_cards_scenario": 0.5750470405968585,
+        "premium_scenario": 0.5913177573940596
+      }
+    }
+  },
+  "unseen_2": {
+    "training_through": "2025-05-31",
+    "cutoff": "2025-11-30",
+    "accounts": 4578,
+    "defaults": 134,
+    "scores": {
+      "cashflow": {
+        "score": 0.5843554488634976,
+        "ap": 0.642179837316625,
+        "lce": 0.24831454314968193,
+        "loss_ratio": 0.8386103226360982,
+        "mass_cards_scenario": 0.5909939981776501,
+        "premium_scenario": 0.5564545259796321
+      },
+      "pressure": {
+        "score": 0.5851173481417882,
+        "ap": 0.6424158058904915,
+        "lce": 0.24548102310988973,
+        "loss_ratio": 0.8502601572821838,
+        "mass_cards_scenario": 0.5843380114580721,
+        "premium_scenario": 0.5512132769841478
+      },
+      "average": {
+        "score": 0.5884350373170869,
+        "ap": 0.6474130152041699,
+        "lce": 0.25307697432173804,
+        "loss_ratio": 0.844435239959141,
+        "mass_cards_scenario": 0.5883964526594959,
+        "premium_scenario": 0.5576100085984688
+      }
+    }
+  },
+  "unseen_3": {
+    "training_through": "2025-05-31",
+    "cutoff": "2025-11-30",
+    "accounts": 4586,
+    "defaults": 131,
+    "scores": {
+      "cashflow": {
+        "score": 0.5706359423082944,
+        "ap": 0.609162624680705,
+        "lce": 0.1507746542805344,
+        "loss_ratio": 0.9653522855250686,
+        "mass_cards_scenario": 0.5887808808504293,
+        "premium_scenario": 0.5335315818738663
+      },
+      "pressure": {
+        "score": 0.5683933325292243,
+        "ap": 0.6061215183628073,
+        "lce": 0.14659035466603137,
+        "loss_ratio": 0.9807675358013358,
+        "mass_cards_scenario": 0.5853906992335752,
+        "premium_scenario": 0.5291850820014774
+      },
+      "average": {
+        "score": 0.5765696036679925,
+        "ap": 0.6113529970692342,
+        "lce": 0.12976718776941615,
+        "loss_ratio": 0.9730599106632021,
+        "mass_cards_scenario": 0.5950506396586318,
+        "premium_scenario": 0.5338344286970638
+      }
+    }
+  },
+  "unseen_4": {
+    "training_through": "2025-05-31",
+    "cutoff": "2025-11-30",
+    "accounts": 4524,
+    "defaults": 133,
+    "scores": {
+      "cashflow": {
+        "score": 0.595564890889323,
+        "ap": 0.6623473163318363,
+        "lce": 0.28908370461624133,
+        "loss_ratio": 0.8841866000982777,
+        "mass_cards_scenario": 0.5847358172284833,
+        "premium_scenario": 0.5911840394006901
+      },
+      "pressure": {
+        "score": 0.591332020112797,
+        "ap": 0.6540147450868591,
+        "lce": 0.27039756488663214,
+        "loss_ratio": 0.9153200452893481,
+        "mass_cards_scenario": 0.5825411524225437,
+        "premium_scenario": 0.589337954562698
+      },
+      "average": {
+        "score": 0.5921267451297269,
+        "ap": 0.6616424975407401,
+        "lce": 0.30328379379325254,
+        "loss_ratio": 0.8997533226938129,
+        "mass_cards_scenario": 0.5822014853065685,
+        "premium_scenario": 0.5880207403327821
+      }
+    }
+  }
+}

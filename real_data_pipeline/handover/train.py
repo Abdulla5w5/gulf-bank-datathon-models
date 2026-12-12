@@ -8,6 +8,7 @@ fraud trains on payments before 2026-03-01 (labels known by then) and is checked
 """
 import argparse
 import json
+import runpy
 import sys
 import time
 from pathlib import Path
@@ -22,7 +23,7 @@ from features import (CREDIT_CATS, FRAUD_CATS, LABEL_DELAY_DAYS, CreditData, fra
                       model_columns, to_matrix)
 
 CREDIT_FIRST_SNAP = "2024-06-30"
-CREDIT_VAL_TRAIN_LAST, CREDIT_VAL_SNAP, CREDIT_FINAL_LAST = "2025-05-31", "2025-11-30", "2025-11-30"
+CREDIT_VAL_SNAP = "2025-11-30"
 FRAUD_VAL_START = pd.Timestamp("2026-03-01")
 
 
@@ -53,14 +54,72 @@ def fit(task, rows, label, cats, backend):
 
 
 def predict(bundle, rows):
-    return bundle["model"].predict_proba(to_matrix(rows, bundle["cols"], bundle["cats"], bundle["levels"]))[:, 1]
+    X = to_matrix(rows, bundle["cols"], bundle["cats"], bundle["levels"])
+    p = bundle["model"].predict_proba(X)[:, 1]
+    if "exposure_model" in bundle:
+        p = 0.5 * (p + bundle["exposure_model"].predict_proba(X)[:, 1])
+    return p
 
 
-def credit_rows(cd, snaps):
+def add_exposure_model(bundle, rows):
+    """A shallower second estimator with capped, training-only exposure weights."""
+    X = to_matrix(rows, bundle["cols"], bundle["cats"], bundle["levels"])
+    balance = rows.exposure_kwd.clip(lower=0)
+    scale = max(1.0, balance.median())
+    weights = np.sqrt((balance / scale).clip(0.25, 4.0))
+    model = make_model("credit", "sklearn").set_params(max_leaf_nodes=9, max_iter=300, l2_regularization=6)
+    bundle["exposure_model"] = model.fit(X, rows.default_6m, sample_weight=weights / weights.mean())
+
+
+def fit_pressure(rows):
+    """Favor relative financial measures for transfer across segments."""
+    core = ["dpd", "dpd_max_6", "dpd_d1", "months_since_late", "late_cnt_6",
+            "util", "util_d3", "pay_ratio", "pay_ratio_mean_3", "pay_ratio_min_6",
+            "short_pay_cnt_6", "spend_to_limit", "salary_drop", "installment_to_salary",
+            "cust_max_dpd", "cust_n_accounts", "cust_late_other", "cust_util",
+            "months_open", "no_salary_3", "monthly_salary"]
+    cols = core + CREDIT_CATS + [c for c in rows if c.startswith(("stress_", "early_"))]
+    levels = {c: sorted(rows[c].astype(str).unique()) for c in CREDIT_CATS}
+    X = to_matrix(rows, cols, CREDIT_CATS, levels)
+    model = make_model("credit", "sklearn").set_params(max_leaf_nodes=11, max_iter=180, l2_regularization=5)
+    model.fit(X, rows.default_6m)
+    return {"model": model, "cols": cols, "cats": CREDIT_CATS, "levels": levels, "backend": "sklearn"}
+
+
+def fit_history(rows):
+    # DPD within a 30-day band is noisy. Use the number of missed installments.
+    exclude = {"dpd", "dpd_d1", "dpd_d3", "dpd_max_3", "dpd_max_6", "dpd_max_12", "cust_max_dpd",
+               "age", "tenure_years", "limit", "balance", "end_balance", "salary_now", "spend_mean_3",
+               "spend_trend", "debit_spend_3", "end_balance_d3", "debit_count_trend"}
+    cols = [c for c in model_columns(rows, "credit") if c not in exclude]
+    levels = {c: sorted(rows[c].astype(str).unique()) for c in CREDIT_CATS}
+    X = to_matrix(rows, cols, CREDIT_CATS, levels)
+    model = make_model("credit", "sklearn").set_params(max_leaf_nodes=10, max_iter=150, l2_regularization=4)
+    model.fit(X, rows.default_6m)
+    return {"model": model, "cols": cols, "cats": CREDIT_CATS, "levels": levels, "backend": "sklearn"}
+
+
+def training_months(months, cutoff):
+    """Use only snapshots with six consecutive, observed month-ends by cutoff."""
+    available = set(pd.to_datetime(months))
+    cutoff = pd.Timestamp(cutoff)
+    result = []
+    for month in months:
+        snapshot = pd.Timestamp(month)
+        end = snapshot + pd.offsets.MonthEnd(6)
+        if month >= CREDIT_FIRST_SNAP and end <= cutoff:
+            followup = pd.date_range(snapshot + pd.offsets.MonthEnd(1), end, freq="ME")
+            if len(followup) != 6 or not available.issuperset(followup):
+                raise ValueError(f"Incomplete monthly history following {month}")
+            result.append(month)
+    return result
+
+
+def credit_rows(cd, snaps, *, cashflow=False, pressure=False, history=False):
     parts = []
     for s in snaps:
         t = cd.t(s)
-        f = cd.features(t)
+        f = cd.features(t, cashflow=cashflow, pressure=pressure, history=history)
         f["default_6m"] = cd.labels(t)
         f["exposure_kwd"] = cd.B[:, t]
         f["snapshot"] = s
@@ -90,20 +149,22 @@ def main():
     if a.task in ("both", "credit"):
         cd = CreditData(data)
         months = cd.months
-        last = CREDIT_VAL_TRAIN_LAST if a.validate else CREDIT_FINAL_LAST
-        snaps = [m for m in months if CREDIT_FIRST_SNAP <= m <= last]
-        tr = credit_rows(cd, snaps)
-        bundle = fit("credit", tr, "default_6m", CREDIT_CATS, backend)
-        print(f"credit: trained on {len(tr):,} rows from {len(snaps)} snapshots, default rate {tr.default_6m.mean():.4f} ({backend}, {time.time() - t0:.0f}s)")
+        snaps = training_months(months, CREDIT_VAL_SNAP if a.validate else months[-1])
+        tr = credit_rows(cd, snaps, cashflow=True)
+        credit_backend = "sklearn" if a.backend == "auto" else a.backend
+        bundle = fit("credit", tr, "default_6m", CREDIT_CATS, credit_backend)
+        print(f"credit: trained on {len(tr):,} rows from {len(snaps)} snapshots, default rate {tr.default_6m.mean():.4f} ({credit_backend}, {time.time() - t0:.0f}s)")
         if a.validate:
-            sys.path.insert(0, str(HERE.parent / "tools"))
-            import ds_scoring as S
-            va = credit_rows(cd, [CREDIT_VAL_SNAP])
+            scorer = next(path for directory in (data.resolve().parent / "tools", HERE.parent / "tools")
+                          for path in (directory / "ds_scoring.py", directory / "ds_scoring.pyw") if path.is_file())
+            credit_eval = runpy.run_path(str(scorer))["CreditEval"]
+            va = credit_rows(cd, [CREDIT_VAL_SNAP], cashflow=True)
             p = predict(bundle, va)
-            m = S.CreditEval(p.tolist(), va.default_6m.tolist(), va.exposure_kwd.fillna(0).tolist()).metrics()
-            base = S.CreditEval(np.where(va.dpd > 0, va.dpd / 90, 0.01).tolist(), va.default_6m.tolist(), va.exposure_kwd.fillna(0).tolist()).metrics()
+            m = credit_eval(p.tolist(), va.default_6m.tolist(), va.exposure_kwd.fillna(0).tolist()).metrics()
+            base = credit_eval(np.where(va.dpd > 0, va.dpd / 90, 0.01).tolist(), va.default_6m.tolist(), va.exposure_kwd.fillna(0).tolist()).metrics()
             print(f"  CREDIT check {CREDIT_VAL_SNAP}: score {m['score']:.4f} | skill {m['ap_skill']:.4f} | loss error {m['lce']:.3f} | "
                   f"loss ratio {m['loss_ratio']:.2f} | mean p {p.mean():.4f} vs rate {va.default_6m.mean():.4f}  [dpd-only rule: {base['score']:.4f}]")
+            (HERE.parent / "work").mkdir(exist_ok=True)
             pd.DataFrame({"account_id": va.account_id, "p_default": p}).to_csv(HERE.parent / "work" / "val_credit.csv", index=False)
         else:
             joblib.dump(bundle, out / "credit.joblib", compress=3)
@@ -132,7 +193,7 @@ def main():
         else:
             joblib.dump(bundle, out / "fraud.joblib", compress=3)
 
-    if not a.validate:
+    if not a.validate and a.task != "credit":
         (out / "trained.json").write_text(json.dumps({"backend": backend, "data": str(data), "seconds": round(time.time() - t0)}, indent=2))
     print(f"done in {time.time() - t0:.0f}s")
 

@@ -72,7 +72,7 @@ class CreditData:
         ahead = np.nan_to_num(self.D[:, t + 1:t + 1 + WINDOW], nan=0.0)
         return (ahead.max(axis=1) >= 90).astype(int)
 
-    def features(self, t):
+    def features(self, t, *, cashflow=False, pressure=False, history=False):
         D, B, DUE, PAID, SP = self.D, self.B, self.DUE, self.PAID, self.SPEND
         w = lambda M, k: M[:, max(0, t - k + 1):t + 1]
         with np.errstate(all="ignore"):
@@ -96,7 +96,7 @@ class CreditData:
             f["util"] = util[:, t]
             f["util_d3"] = util[:, t] - (util[:, t - 3] if t >= 3 else np.nan)
             f["util_mean_6"] = np.nanmean(w(util, 6), axis=1)
-            f["bal_ratio_3"] = B[:, t] / np.where(t >= 3, B[:, t - 3], np.nan)
+            f["bal_ratio_3"] = B[:, t] / (B[:, t - 3] if t >= 3 else np.nan)
             pr = np.clip(PAID / np.where(DUE > 0, DUE, np.nan), 0, 5)
             f["pay_ratio"] = pr[:, t]
             f["pay_ratio_mean_3"] = np.nanmean(w(pr, 3), axis=1)
@@ -127,6 +127,94 @@ class CreditData:
             f["debit_spend_3"] = np.nanmean(w(DSP, 3), axis=1)
             f["debit_count_trend"] = DC[:, t] - np.nanmean(DC[:, max(0, t - 6):t], axis=1) if t >= 1 else np.nan
             f["installment_to_salary"] = a["installment"].to_numpy(float) / c["monthly_salary"].to_numpy(float)
+        # Six-month risk depends on how long the loan remains exposed and whether
+        # recent payment stress is unusual for this particular account.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            f["early_months_remaining"] = f["tenor_months"] - f["months_open"]
+            installment = a["installment"].to_numpy(float)
+            f["early_installments_left"] = B[:, t] / np.where(installment > 0, installment, np.nan)
+            salary = np.where(f["monthly_salary"] > 0, f["monthly_salary"], np.nan)
+            sal_hist = w(SAL, 6) / salary[:, None]
+            f["early_salary_fraction"] = sal_hist[:, -1]
+            f["early_salary_fraction_3"] = np.nanmean(sal_hist[:, -3:], axis=1)
+            f["early_deposit_to_salary"] = EB[:, t] / salary
+            f["early_due_to_salary"] = DUE[:, t] / salary
+            f["early_pay_ratio_previous"] = pr[:, t - 1] if t else np.nan
+            f["early_pay_ratio_mean_6"] = np.nanmean(w(pr, 6), axis=1)
+            f["early_util_peak_6"] = np.nanmax(w(util, 6), axis=1)
+            observed = np.isfinite(hist).sum(axis=1)
+            f["early_prior_late_rate"] = late.sum(axis=1) / np.where(observed > 0, observed, np.nan)
+        if cashflow:
+            # Compare current behavior with this customer's own preceding months.
+            with np.errstate(divide="ignore", invalid="ignore"):
+                for name, matrix in (("cash", CASH), ("debit", DSP), ("activity", DC),
+                                     ("deposit", EB), ("salary", SAL), ("card_spend", SP)):
+                    recent = np.nanmean(w(matrix, 2), axis=1)
+                    past = matrix[:, max(0, t - 7):max(0, t - 1)]
+                    usual = np.nanmean(past, axis=1) if past.shape[1] else np.full(len(self.ids), np.nan)
+                    f[f"flow_{name}_change"] = recent / np.where(usual > 0, usual, np.nan)
+                f["flow_cash_fraction"] = CASH[:, t] / np.where(CASH[:, t] + DSP[:, t] > 0, CASH[:, t] + DSP[:, t], np.nan)
+                f["flow_net_income"] = (SAL[:, t] - CASH[:, t] - DSP[:, t]) / salary
+                f["flow_debit_ticket"] = DSP[:, t] / np.where(DC[:, t] > 0, DC[:, t], np.nan) / salary
+                f["flow_cash_income"] = CASH[:, t] / salary
+                f["flow_debit_income"] = DSP[:, t] / salary
+                f["flow_liquidity_change"] = f["end_balance_d3"] / salary
+                due_now = DUE[:, t]
+                f["flow_reserve_to_due"] = EB[:, t] / np.where(due_now > 0, due_now, np.nan)
+                f["flow_spend_limit_now"] = SP[:, t] / lim
+                last_six = w(pr, 6)
+                for threshold in (0.05, 0.8):
+                    f[f"flow_underpaid_{threshold}"] = np.sum(last_six < threshold, axis=1)
+                f["flow_salary_low_count"] = np.sum(sal_hist < 0.8, axis=1)
+                f["flow_recovered"] = np.sum((hist[:, :-1] > 0) & (hist[:, 1:] == 0), axis=1)
+                f["flow_late_starts"] = np.sum((hist[:, :-1] == 0) & (hist[:, 1:] > 0), axis=1)
+        if pressure:
+            # Aggregate actual payments across products before comparing them to income.
+            customer_codes = pd.factorize(self.cust_of)[0]
+            if (customer_codes < 0).any():
+                raise ValueError("Missing account owner")
+            paid_total = np.bincount(customer_codes, np.nan_to_num(PAID[:, t]))[customer_codes]
+            due_total = np.bincount(customer_codes, np.nan_to_num(DUE[:, t]))[customer_codes]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                f["stress_total_due"] = due_total / salary
+                f["stress_outflow"] = (DSP[:, t] + CASH[:, t] + paid_total) / salary
+                f["stress_free_income"] = (SAL[:, t] - DSP[:, t] - CASH[:, t] - due_total) / salary
+                f["stress_deposit_delta"] = (EB[:, t] - EB[:, t - 1]) / salary if t else np.nan
+                f["stress_salary_gap"] = np.nanmax(sal_hist, axis=1) - sal_hist[:, -1]
+                f["stress_cash_rate"] = np.nanmean(w(CASH, 6), axis=1) / salary
+                f["stress_debit_rate"] = np.nanmean(w(DSP, 6), axis=1) / salary
+                f["stress_salary_min"] = np.nanmin(sal_hist, axis=1)
+                f["stress_cash_share"] = CASH[:, t] / (DSP[:, t] + CASH[:, t])
+                f["stress_share_delta"] = f["stress_cash_share"] - np.nanmean(w(CASH, 6) / (w(DSP, 6) + w(CASH, 6)), axis=1)
+                f["stress_balance_min"] = np.nanmin(w(EB, 6), axis=1) / salary
+                f["stress_payment_fraction"] = PAID[:, t] / np.where(B[:, t] > 0, B[:, t], np.nan)
+                f["stress_spend_ratio"] = SP[:, t] / salary
+                f["stress_missing_due"] = (DUE[:, t] - PAID[:, t]) / salary
+                spend = np.nansum(w(SP, 3), axis=1)
+                f["stress_spend_coverage"] = np.nansum(w(PAID, 3), axis=1) / np.where(spend > 0, spend, np.nan)
+                for name, matrix in (("cash", CASH), ("debit", DSP), ("activity", DC)):
+                    usual = np.nanmean(w(matrix, 6), axis=1)
+                    f[f"stress_{name}_ratio"] = matrix[:, t] / np.where(usual > 0, usual, np.nan)
+        if history:
+            # Contrast a new disruption with long-standing strain. A customer may
+            # have several active accounts, all visible at the same month-end.
+            with np.errstate(divide="ignore", invalid="ignore"):
+                f["history_payments_due"] = np.ceil(D[:, t] / 30)
+                f["history_worst_bucket"] = np.ceil(f["dpd_max_6"] / 30)
+                f["history_rolling"] = np.sum(np.diff(w(D, 6), axis=1) >= 30, axis=1)
+                f["history_stable_salary"] = np.nanstd(w(SAL, 12), axis=1) / salary
+                f["history_shock"] = np.maximum(0, 1 - sal_hist[:, -1])
+                f["history_recent_shortfall"] = np.nanmean(np.maximum(0, 1 - sal_hist[:, -3:]), axis=1)
+                f["history_months_low"] = np.sum(sal_hist < 0.9, axis=1)
+                f["history_bottomed"] = np.sum(w(EB, 6) <= 0, axis=1)
+                f["history_peak_drawdown"] = (np.nanmax(w(EB, 6), axis=1) - EB[:, t]) / salary
+                f["history_balance_d2"] = (EB[:, t] - EB[:, t-2]) / salary if t >= 2 else np.nan
+                f["history_cash_delta"] = (CASH[:, t] - np.nanmean(w(CASH, 6), axis=1)) / salary
+                f["history_debit_delta"] = (DSP[:, t] - np.nanmean(w(DSP, 6), axis=1)) / salary
+                f["history_late_rate"] = np.mean(w(D, 3) > 0, axis=1)
+                f["history_util_delta"] = f["util"] - f["util_mean_6"]
+                f["history_liquidity"] = (EB[:, t] + SAL[:, t] - DUE[:, t]) / salary
+                f["history_peak_sibling"] = pd.Series(f["dpd_max_6"]).groupby(self.cust_of).transform("max").to_numpy()
         df = pd.DataFrame(f)
         # same customer, same month: other accounts' lateness and total utilisation
         cur = pd.DataFrame({"c": self.cust_of, "dpd": np.nan_to_num(D[:, t], nan=np.nan), "bal": B[:, t], "lim": self.limit,

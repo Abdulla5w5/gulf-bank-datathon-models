@@ -45,11 +45,11 @@ def make_model(task, backend):
                                           l2_regularization=2.0, early_stopping=False, random_state=42)
 
 
-def fit(task, rows, label, cats, backend):
+def fit(task, rows, label, cats, backend, sample_weight=None):
     cols = model_columns(rows, task)
     levels = {c: sorted(rows[c].astype(str).unique()) for c in cats}
     X = to_matrix(rows, cols, cats, levels)
-    model = make_model(task, backend).fit(X, rows[label].astype(int))
+    model = make_model(task, backend).fit(X, rows[label].astype(int), sample_weight=sample_weight)
     return {"model": model, "cols": cols, "cats": cats, "levels": levels, "backend": backend}
 
 
@@ -178,7 +178,10 @@ def main():
             tr, va = lab[(lab.ts < FRAUD_VAL_START) & (avail <= FRAUD_VAL_START)], lab[lab.ts >= FRAUD_VAL_START]
         else:
             tr = lab
-        bundle = fit("fraud", tr, "is_fraud", FRAUD_CATS, backend)
+        # The fraud score counts money saved, so payments teach in proportion to log(amount). Chosen because it beat
+        # unweighted training on two separate windows (Dec-Feb 0.856 -> 0.866, Mar-May 0.891 -> 0.894).
+        weight = np.log1p(tr.amount.to_numpy(float))
+        bundle = fit("fraud", tr, "is_fraud", FRAUD_CATS, backend, sample_weight=weight / weight.mean())
         print(f"fraud: trained on {len(tr):,} payments, {int(tr.is_fraud.sum())} frauds ({backend}, {time.time() - t1:.0f}s)")
         if a.validate:
             sys.path.insert(0, str(HERE.parent / "tools"))

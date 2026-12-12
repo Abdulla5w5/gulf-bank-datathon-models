@@ -1,0 +1,32 @@
+# Improvement tests (official scorer, two time windows)
+
+Rule: keep a change only if it beats the current model on **both** windows (no tuning to one window, no IDs, no leaderboard).
+Credit windows: train to 2024-11 / check 2025-05-31, and train to 2025-05 / check 2025-11-30.
+Fraud windows: check Dec 2025–Feb 2026 and Mar–May 2026, training only on payments (and labels) before each window.
+
+## Credit: the cash-flow model stays (nothing beat it on both windows)
+| Variant | May 2025 | Nov 2025 | Verdict |
+|---|---|---|---|
+| **Cash-flow model (current)** | **0.6422** | **0.6290** | kept |
+| More trees, slower learning | 0.6399 | 0.6263 | worse |
+| Deeper trees | 0.6369 | 0.6253 | worse |
+| LightGBM | 0.6429 | 0.6246 | mixed |
+| Average of current + LightGBM | 0.6433 | 0.6244 | mixed |
+| Average of 4 models | 0.6415 | 0.6292 | mixed |
+| Training from 2024-03 (more history) | 0.6389 | 0.6245 | worse |
+| Recent snapshots weighted more | 0.6470 | 0.6238 | mixed |
+| Loss scale fitted on the earlier window | 0.6429 | 0.6298 | +0.001, noise |
+| Fixed loss scale 1.05 / 1.10 | 0.6411 / 0.6323 | 0.6370 / 0.6390 | helps one window only: rejected |
+| Drop low-importance features (chosen on May) | 0.6451 / 0.6473 | 0.6207 / 0.6318 | unstable: rejected |
+
+## Fraud: weight training by log(amount) (adopted)
+| Variant | Dec–Feb | Mar–May |
+|---|---|---|
+| Unweighted | 0.8563 | 0.8909 |
+| **log(amount) weights** | **0.8660** | **0.8939** |
+| sqrt(amount) weights | 0.8401 | 0.8982 |
+
+## Bug fixed
+`features._prior` summed each card's history as differences of one global running sum, so removing other cards' later
+payments changed rounding: the organizers' "later transactions" check failed on 2 of 333,839 scores. Running sums now
+restart for every card; all three `check_handover.py` tests pass (replay, later transactions, reaction).

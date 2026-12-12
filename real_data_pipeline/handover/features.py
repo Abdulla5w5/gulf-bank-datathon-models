@@ -252,9 +252,16 @@ def _prior(key, secs, val, window=None):
     right = np.searchsorted(comp, comp, side="left")
     lo = k * _BIG + (np.maximum(s - window, 0) if window else 0)
     left = np.searchsorted(comp, lo, side="left")
-    cs = np.concatenate([[0.0], np.cumsum(v)])
-    cnt, tot = np.empty(len(key)), np.empty(len(key))
-    cnt[order], tot[order] = right - left, cs[right] - cs[left]
+    # Running sums restart for every key, so a key's totals never depend on other keys' rows (exact under the
+    # organizers' "remove later transactions" check, where other cards' later rows disappear).
+    n = len(key)
+    start = np.searchsorted(comp, k * _BIG, side="left")          # first sorted index of each row's key
+    csg = pd.Series(v).groupby(k).cumsum().to_numpy()
+    def upto(i):                                                   # sum of this key's rows at sorted positions < i
+        j = i - 1
+        return np.where(j >= start, csg[np.maximum(j, 0)], 0.0)
+    cnt, tot = np.empty(n), np.empty(n)
+    cnt[order], tot[order] = right - left, upto(right) - upto(left)
     return cnt, tot
 
 

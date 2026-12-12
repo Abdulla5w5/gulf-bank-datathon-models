@@ -66,18 +66,20 @@ def fit_hazard(cd, cutoff, keep, mono):
         groups.append((cd.features(t, cashflow=True).loc[active], cd.D[active, t + 1:min(t + 7, end + 1)] >= 90))
     cols = model_columns(groups[0][0], "credit")
     levels = {c: sorted(set().union(*(r[c].astype(str).unique() for r, _ in groups))) for c in CREDIT_CATS}
-    X, y = [], []
+    n = sum(len(r) * fu.shape[1] for r, fu in groups)          # preallocate like train.fit_hazard (memory)
+    matrix, target, offset = np.empty((n, len(cols) + 1), dtype=np.float32), np.empty(n, dtype=np.int8), 0
     for rows, future in groups:
         values = to_matrix(rows, cols, CREDIT_CATS, levels).to_numpy(dtype=np.float32)
         at_risk = np.ones(len(rows), dtype=bool)
         for k, event in enumerate(future.T, start=1):
-            X.append(np.column_stack((values[at_risk], np.full(at_risk.sum(), k, np.float32))))
-            y.append(event[at_risk])
+            stop = offset + at_risk.sum()
+            matrix[offset:stop, :-1], matrix[offset:stop, -1], target[offset:stop] = values[at_risk], k, event[at_risk]
             at_risk &= ~event
+            offset = stop
     model = T.make_model("credit", "sklearn").set_params(max_iter=140, min_samples_leaf=180)
     if mono:
         model.set_params(monotonic_cst=directions(cols, extra=1))
-    model.fit(np.vstack(X), np.concatenate(y).astype(int))
+    model.fit(matrix[:offset], target[:offset])
     return dict(model=model, cols=cols, cats=CREDIT_CATS, levels=levels)
 
 
@@ -97,7 +99,7 @@ def evaluate(p, va):
 
 
 def paired_interval(p_new, p_old, va, n=300):
-    groups, unique = pd.factorize(va.customer_id)
+    groups, unique = pd.factorize(va.customer_id, use_na_sentinel=False)
     new, old = evaluate(p_new, va), evaluate(p_old, va)
     rng = np.random.default_rng(42)
     diffs = []

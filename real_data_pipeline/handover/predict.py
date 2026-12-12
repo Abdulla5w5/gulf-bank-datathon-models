@@ -29,14 +29,14 @@ def predict_credit(data, out):
     last = len(cd.months) - 1
     f = cd.features(last, cashflow=any(c.startswith("flow_") for c in credit["cols"]))
     ids = read(data, "credit_test_accounts")
-    if ids.empty or ids.account_id.isna().any():
-        raise ValueError("credit_test_accounts.csv is empty or has a blank account_id")
+    if ids.empty or ids.account_id.isna().any() or ids.account_id.duplicated().any():
+        raise ValueError("credit_test_accounts.csv is empty or has a blank or repeated account_id")
     # The kit's reaction check can push DPD above 90 while retaining the requested IDs. An account with no row at the
     # last month-end (or no history at all) is still scored: its missing features go to the model as missing values.
     observed = cd.ids[np.isfinite(cd.D[:, last])]
     unseen = ~ids.account_id.isin(observed)
     if unseen.any():
-        print(f"warning: {int(unseen.sum())} requested accounts have no data at {cd.months[last]}; scored from missing values",
+        print(f"warning: {int(unseen.sum())} requested accounts have no row at {cd.months[last]}; scored from their available history (missing values otherwise)",
               file=sys.stderr)
     test = ids[["account_id"]].merge(f, on="account_id", how="left", validate="many_to_one", sort=False)
     if not test.account_id.equals(ids.account_id):
@@ -62,6 +62,8 @@ def predict_fraud(data, out):
 def main(data, out, credit_only=False):
     out.mkdir(parents=True, exist_ok=True)
     tasks = [predict_credit] if credit_only else [predict_credit, predict_fraud]
+    for task in tasks:                 # never leave an older run's file behind if this run fails
+        (out / f"{task.__name__.split('_')[1]}_submission.csv").unlink(missing_ok=True)
     failed = []
     for task in tasks:                 # one task failing never stops the other from being written
         try:

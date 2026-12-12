@@ -196,6 +196,8 @@ def main():
         bundle = fit("credit", tr, "default_6m", CREDIT_CATS, credit_backend)
         # Hazard blend: won all four checks (full May and Nov 2025 windows, and unseen customers in both).
         bundle["hazard"] = fit_hazard(cd, CREDIT_VAL_SNAP if a.validate else months[-1])
+        from roll import blend_overdue, fit_overdue   # overdue specialist (credit-stress branch): won all four checks
+        bundle["overdue"] = fit_overdue(cd, snaps)
         print(f"credit: trained on {len(tr):,} rows from {len(snaps)} snapshots, default rate {tr.default_6m.mean():.4f} ({credit_backend}, {time.time() - t0:.0f}s)")
         if a.validate:
             scorer = next(path for directory in (data.resolve().parent / "tools", HERE.parent / "tools")
@@ -203,6 +205,7 @@ def main():
             credit_eval = runpy.run_path(str(scorer))["CreditEval"]
             va = credit_rows(cd, [CREDIT_VAL_SNAP], cashflow=True)
             p = predict(bundle, va)
+            p = blend_overdue(bundle["overdue"], cd, cd.t(CREDIT_VAL_SNAP), va, p)
             m = credit_eval(p.tolist(), va.default_6m.tolist(), va.exposure_kwd.fillna(0).tolist()).metrics()
             base = credit_eval(np.where(va.dpd > 0, va.dpd / 90, 0.01).tolist(), va.default_6m.tolist(), va.exposure_kwd.fillna(0).tolist()).metrics()
             print(f"  CREDIT check {CREDIT_VAL_SNAP}: score {m['score']:.4f} | skill {m['ap_skill']:.4f} | loss error {m['lce']:.3f} | "
